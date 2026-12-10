@@ -18,7 +18,8 @@ rate and the time spent computing an action must not change the trajectory.
 - `src/world/`: spawn, goal, wind and axis-aligned solid boxes. Episode setup
   checks bounds and clearance. The editor writes this same model.
 - `src/episode/`: owns one scene, vehicle state, motor bank and integer clock.
-  Checks contact, goal and timeout after each tick, in that order.
+  Finds the earliest contact or goal crossing on each tick, with contact winning
+  a tie. A timeout only applies if neither event was reached.
 - `src/camera/`: reads a pose and scene and raycasts boxes, the goal marker and
   checkerboard ground. Rendering does not advance the clock.
 - `src/main.rs`: a local stdio host for the library. `python/basher_client.py`
@@ -48,7 +49,9 @@ diagonal inertia, per-rotor peak thrust, rotor time constant, and XYZ quadratic
 drag coefficients. The command is a thrust fraction: motors lag in rotor speed
 and thrust scales with squared speed. World angular momentum is carried through
 each body rotation. The model uses fixed X-frame lever arms (±0.1 m).
-Contact uses a 15 cm sphere sampled at physics ticks and ends the flight;
-there is no bounce, sliding, or continuous collision solver. The optional
+Contact sweeps a 15 cm sphere along each tick's displacement against the ground
+and solid boxes, including rounded edge and corner clearance. Terminal position
+is clipped at the first event; velocity, attitude and elapsed time use whole ticks.
+There is no post-impact bounce or sliding. The optional
 `camera` sets `horizontal_fov_deg` (default 90) and `tilt_deg` (default 0, positive up). State observations are
 ground truth. There is no sensor noise, vibration, or calibrated airframe yet.

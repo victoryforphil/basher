@@ -15,6 +15,6 @@ status: active
 ## Review queue
 
 - [x] Exercise the desktop flow using the same integration test on a desktop and in CI under Xvfb.
-- [ ] Collision is sampled at tick endpoints. Reproduce thin-wall and rounded-corner cases before changing the contact rule.
+- [x] Reproduced tunneling: a 37.5 cm tick crossed a 1 cm wall. Sweep the body to first contact (x = 2 cm in this case); tested a diagonal corner miss that an expanded box would incorrectly reject.
 - [ ] Profile state-only vs RGB stepping with the same episode before optimizing or changing transport.
 - [x] Let arbitrary Gym policies use the same `RecordFlight` wrapper as the studio; check partial final steps and vision observations.

@@ -1,6 +1,7 @@
 use super::Obstacle;
 use glam::Vec3;
 use serde::Deserialize;
+const RADIUS: f32 = 0.15;
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,12 +20,20 @@ pub struct Scene {
 
 impl Scene {
     pub(crate) fn contact(&self, p: Vec3) -> bool {
-        const RADIUS: f32 = 0.15;
         p.z <= RADIUS
             || self
                 .obstacles
                 .iter()
                 .any(|b| p.distance_squared(p.clamp(b.min, b.max)) <= RADIUS * RADIUS)
+    }
+
+    pub(crate) fn first_contact(&self, start: Vec3, end: Vec3) -> Option<f32> {
+        let ground = (end.z <= RADIUS).then(|| (start.z - RADIUS) / (start.z - end.z));
+        self.obstacles
+            .iter()
+            .filter_map(|b| b.sweep(start, end, RADIUS))
+            .chain(ground)
+            .min_by(f32::total_cmp)
     }
 
     pub(crate) fn validate(&self) -> Result<(), &'static str> {

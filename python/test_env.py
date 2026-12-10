@@ -29,7 +29,7 @@ class FlightLoopTest(unittest.TestCase):
             result = fly(trace=path)
             self.assertEqual(result["outcome"], "goal")
             self.assertEqual(FlightTrace.load(path).summary(), result)
-            self.assertLessEqual(result["goal_error_m"], 0.35)
+            self.assertAlmostEqual(result["goal_error_m"], 0.35, places=5)
             self.assertGreater(result["path_m"], 5)
 
     def test_seeded_wind_and_camera_mount(self):

@@ -36,3 +36,26 @@ fn drop_terminates_on_obstacle_before_ground() {
     assert_eq!(sim.outcome(), Some(Outcome::Collision));
     assert!(sim.state().position.z > 3.0);
 }
+
+#[test]
+fn swept_body_stops_at_thin_wall_but_clears_rounded_corner() {
+    let mut scene = course();
+    scene.airframe.mass_kg = 0.1;
+    scene.airframe.drag.x = 0.6;
+    scene.wind.x = 120.0;
+    scene.obstacles.truncate(1);
+    scene.obstacles[0].min = glam::vec3(0.17, -1.0, 0.0);
+    scene.obstacles[0].max = glam::vec3(0.18, 1.0, 2.0);
+    let hover = [scene.airframe.hover_fraction(); 4];
+    let mut hit = Sim::new(scene.clone(), 8).unwrap();
+    hit.step(hover, 1).unwrap();
+    assert_eq!(hit.outcome(), Some(Outcome::Collision));
+    assert!((hit.state().position.x - 0.02).abs() < 1e-5);
+
+    scene.spawn.y = 1.12;
+    scene.spawn.z = 2.12;
+    let mut miss = Sim::new(scene, 8).unwrap();
+    miss.step(hover, 1).unwrap();
+    assert_eq!(miss.outcome(), None);
+    assert!(miss.state().position.x > 0.33);
+}

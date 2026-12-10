@@ -49,6 +49,7 @@ impl Sim {
         }
         let before = self.state.position.distance(self.scene.goal);
         for _ in 0..repeat {
+            let start = self.state.position;
             let thrust = self.motors.thrust(&self.scene.airframe, action);
             integrate(
                 &mut self.state,
@@ -57,7 +58,7 @@ impl Sim {
                 self.scene.wind,
             );
             self.ticks += 1;
-            self.outcome = self.check_outcome();
+            self.outcome = self.check_outcome(start);
             if self.outcome.is_some() {
                 break;
             }
@@ -70,12 +71,24 @@ impl Sim {
         Ok(before - self.state.position.distance(self.scene.goal) + bonus)
     }
 
-    fn check_outcome(&self) -> Option<Outcome> {
-        if self.scene.contact(self.state.position) {
-            return Some(Outcome::Collision);
-        }
-        if self.state.position.distance(self.scene.goal) <= GOAL_RADIUS {
-            return Some(Outcome::Goal);
+    fn check_outcome(&mut self, start: glam::Vec3) -> Option<Outcome> {
+        let end = self.state.position;
+        let contact = self.scene.first_contact(start, end);
+        let goal = crate::world::sweep::sphere_entry(
+            start - self.scene.goal,
+            end - start,
+            GOAL_RADIUS,
+            1.0,
+        );
+        let event = match (contact, goal) {
+            (Some(hit), Some(arrived)) if arrived < hit => Some((arrived, Outcome::Goal)),
+            (Some(hit), _) => Some((hit, Outcome::Collision)),
+            (None, Some(arrived)) => Some((arrived, Outcome::Goal)),
+            _ => None,
+        };
+        if let Some((fraction, outcome)) = event {
+            self.state.position = start.lerp(end, fraction);
+            return Some(outcome);
         }
         if self.ticks == self.limit {
             return Some(Outcome::Timeout);
