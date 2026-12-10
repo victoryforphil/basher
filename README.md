@@ -92,7 +92,8 @@ with BasherEnv(vision=True, repeat=8, limit=7200) as env:
 
 `python python/scene_editor.py scenes/course.json` opens a top-down editor
 (requires Tk and a desktop). Drag rectangles to add walls; click to place the
-spawn or goal at the selected height. Save as JSON, then pass the file to
+spawn or goal at the selected height. The view fits the markers and walls on
+open; **Fit course** recentres and rescales it after edits. Save as JSON, then pass the file to
 `BasherEnv(scene="my-course.json")`. Coordinates and obstacle min/max bounds
 are in metres; wind is a world velocity in m/s. **Model…** edits airframe mass,
 inertia, thrust, drag, rotor lag, wind, and camera FOV/tilt. The editor validates

@@ -2,10 +2,12 @@
 import argparse
 from copy import deepcopy
 import json
+import math
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from basher_client import BasherClient
+from course_view import CourseView
 from scene_settings import SceneSettings
 
 
@@ -28,24 +30,26 @@ class SceneEditor:
         ttk.Button(toolbar, text="Save as…", command=self.save).pack(side="right")
         ttk.Button(toolbar, text="Model…", command=lambda: SceneSettings(root, self.scene, self.apply)).pack(side="right")
         ttk.Button(toolbar, text="Undo", command=self.undo).pack(side="right")
+        ttk.Button(toolbar, text="Fit course", command=self.fit).pack(side="right")
         self.canvas = tk.Canvas(root, width=720, height=480, bg="#f7f8f7", highlightthickness=0)
         self.canvas.pack()
         self.canvas.bind("<ButtonPress-1>", self.press)
         self.canvas.bind("<ButtonRelease-1>", self.release)
-        ttk.Label(root, text="Plan view  ·  1 m grid  ·  Drag a wall or click to place / erase",
-                  padding=8).pack(anchor="w")
+        self.caption = ttk.Label(root, padding=8)
+        self.caption.pack(anchor="w")
+        self.fit()
+
+    def fit(self):
+        self.view = CourseView.fit(self.scene, int(self.canvas["width"]), int(self.canvas["height"]))
+        self.caption.configure(text=f"Plan view  ·  {self.view.grid_m} m grid  ·  Drag a wall or click to place / erase")
         self.draw()
 
     def press(self, event):
-        self.start = self.world(event)
-
-    @staticmethod
-    def world(event):
-        return round((event.x - 240) / 30, 1), round((240 - event.y) / 30, 1)
+        self.start = self.view.world(event.x, event.y)
 
     def release(self, event):
         previous = deepcopy(self.scene)
-        x, y = self.world(event)
+        x, y = self.view.world(event.x, event.y)
         mode = self.mode.get()
         boxes = self.scene.setdefault("obstacles", [])
         if mode == "erase":
@@ -55,6 +59,7 @@ class SceneEditor:
                     boxes.remove(box)
                     break
         else:
+            x, y = round(x, 1), round(y, 1)
             try:
                 height = self.height.get()
                 if not 0.25 <= height <= 50:
@@ -63,7 +68,7 @@ class SceneEditor:
                 messagebox.showerror("Height", "Enter a height between 0.25 and 50 m.")
                 return
             if mode == "wall":
-                x0, y0 = self.start
+                x0, y0 = (round(value, 1) for value in self.start)
                 if x != x0 and y != y0:
                     boxes.append({"min": [min(x, x0), min(y, y0), 0],
                                   "max": [max(x, x0), max(y, y0), height]})
@@ -96,17 +101,23 @@ class SceneEditor:
     def draw(self):
         c = self.canvas
         c.delete("all")
-        for x in range(0, 721, 30):
-            c.create_line(x, 0, x, 480, fill="#dde0df")
-        for y in range(0, 481, 30):
-            c.create_line(0, y, 720, y, fill="#dde0df")
+        view = self.view
+        left, top = view.world(0, 0)
+        right, bottom = view.world(view.width, view.height)
+        grid = view.grid_m
+        for i in range(math.ceil(left / grid), math.floor(right / grid) + 1):
+            x, _ = view.pixel(i * grid, top)
+            c.create_line(x, 0, x, view.height, fill="#dde0df")
+        for i in range(math.ceil(bottom / grid), math.floor(top / grid) + 1):
+            _, y = view.pixel(left, i * grid)
+            c.create_line(0, y, view.width, y, fill="#dde0df")
         for box in self.scene.get("obstacles", []):
             x, y, _ = box["min"]
             xx, yy, _ = box["max"]
-            c.create_rectangle(240+30*x, 240-30*y, 240+30*xx, 240-30*yy, fill="#a37962")
+            c.create_rectangle(*view.pixel(x, y), *view.pixel(xx, yy), fill="#a37962")
         for name, color in (("spawn", "#35688f"), ("goal", "#288264")):
             x, y, z = self.scene[name]
-            px, py = 240+30*x, 240-30*y
+            px, py = view.pixel(x, y)
             c.create_oval(px-5, py-5, px+5, py+5, fill=color)
             c.create_text(px, py-12, text=f"{name} · {z:g} m", fill=color)
 
