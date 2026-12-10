@@ -36,6 +36,10 @@ five wall-clock seconds if the host keeps up. Omit the flag to run unpaced.
 Both modes use the same integration step.
 
 The gate example uses ground-truth state feedback to fly the straight course.
+To inspect your own controller, wrap the base environment in `RecordFlight`
+(`from record_flight import RecordFlight`). Run your policy as usual, then call
+`env.trace.save("my-run.csv")` before resetting. The wrapper records telemetry
+for both vector-of-state and RGB observations, without retaining frames.
 To record the actual onboard frames as a standard video:
 
 ```sh

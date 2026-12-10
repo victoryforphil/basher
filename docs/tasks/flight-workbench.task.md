@@ -14,7 +14,7 @@ status: active
 
 ## Review queue
 
-- [ ] Exercise the desktop flow in CI; right now the display-backed interactions are manually verified.
+- [x] Exercise the desktop flow using the same integration test on a desktop and in CI under Xvfb.
 - [ ] Collision is sampled at tick endpoints. Reproduce thin-wall and rounded-corner cases before changing the contact rule.
 - [ ] Profile state-only vs RGB stepping with the same episode before optimizing or changing transport.
-- [ ] Let arbitrary Gym policies use the flight trace recorder directly, including scalar and vision observations.
+- [x] Let arbitrary Gym policies use the same `RecordFlight` wrapper as the studio; check partial final steps and vision observations.

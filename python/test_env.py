@@ -7,9 +7,22 @@ import numpy as np
 from basher_env import BasherEnv
 from flight_trace import FlightTrace
 from gate_flight import fly
+from record_flight import RecordFlight
 
 
 class FlightLoopTest(unittest.TestCase):
+    def test_recorder_preserves_vision_and_partial_final_step(self):
+        with RecordFlight(BasherEnv(vision=True, repeat=8, limit=10)) as env:
+            obs, info = env.reset()
+            dt = info["dt"]
+            action = [info["hover_fraction"]] * 4
+            env.step(action)
+            obs, _, terminated, truncated, _ = env.step(action)
+            self.assertTrue(env.observation_space.contains(obs))
+            self.assertTrue(truncated and not terminated)
+            self.assertEqual([r["tick"] for r in env.trace.rows], [0, 8, 10])
+            self.assertEqual(env.trace.rows[-1]["time_s"], dt * 10)
+
     def test_reference_flight_and_trace_agree(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "flight.csv"
