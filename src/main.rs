@@ -1,65 +1,50 @@
-mod state;
-mod system;
-mod types;
+use basher::{Scene, Sim};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::io::{self, BufRead, Write};
 
-use ::log::info;
-use nalgebra::Vector3;
-
-use state::commander::Mission;
-
-use system::quad::CommanderSystem;
-use system::quad::MockQuad;
-use system::runner::BasherSysRunner;
-use system::simulation::physics;
-use system::viz::rerun_system::RerunSystem;
-use victory_time_rs::Timespan;
-mod basher_rerun;
-fn main() {
-    //pretty_env_logger::init();
-
-    info!("[Basher Main] Starting Basher...");
-
-    let mission = Mission::new_simple(vec![
-        Vector3::new(0.0, 0.0, 5.0),
-        Vector3::new(5.0, 0.0, 5.0),
-        Vector3::new(0.0, 0.0, 10.0),
-        Vector3::new(-10.0, -10.0, 10.0),
-        Vector3::new(10.0, 10.0, 10.0),
-        Vector3::new(2.0, -2.0, 2.0),
-    ]);
-
-    let commander_system = CommanderSystem::new().with_mission(mission);
-    let quad_system = MockQuad::new();
-    // let physics_system = ExactControlSystem::new_acceleration();
-    let physics_system = physics::PhysicSimulationSystem::new();
-
-    let rerun_system = RerunSystem::new("basher".to_string());
-    let mut runner = BasherSysRunner::new();
-    runner.add_system(Box::new(commander_system));
-    runner.add_system(Box::new(quad_system));
-    runner.add_system(Box::new(physics_system));
-    runner.add_system(Box::new(rerun_system));
-    // Set desired post to be 5m above current quad position
-    runner.run(Timespan::new_secs(30.0));
-
-    info!("[Basher Main] Basher finished");
-    // Print final quad position
-    info!(
-        "[Basher Main] Quad final position: {:?}",
-        runner.state.quad.quad_current_pose.position
-    );
-
-    // Print current time
-    info!(
-        "[Basher Main] Current time: {:?}",
-        runner.state.current_time
-    );
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase")]
+enum Request {
+    Reset { scene: Scene, limit: u32 },
+    Step { action: [f32; 4], repeat: u32 },
+    Render { width: usize, height: usize },
 }
-#[cfg(test)]
-mod tests {
 
-    #[test]
-    fn test_main() {
-        // main();
+fn handle(sim: &mut Option<Sim>, line: &str) -> Result<(Value, Vec<u8>), String> {
+    let request = serde_json::from_str(line).map_err(|e| e.to_string())?;
+    if let Request::Reset { scene, limit } = request {
+        let next = Sim::new(scene, limit)?;
+        let reply = json!({"state": next.state(), "hover_fraction": next.scene().airframe.hover_fraction(), "dt": basher::DT});
+        *sim = Some(next);
+        return Ok((reply, vec![]));
     }
+    let sim = sim.as_mut().ok_or("reset first")?;
+    match request {
+        Request::Step { action, repeat } => {
+            let reward = sim.step(action, repeat)?;
+            Ok((
+                json!({"state": sim.state(), "ticks": sim.ticks(), "outcome": sim.outcome(), "reward": reward}),
+                vec![],
+            ))
+        }
+        Request::Render { width, height } => {
+            let pixels = basher::render_rgb(sim.scene(), sim.state(), width, height)?;
+            Ok((json!({"bytes": pixels.len()}), pixels))
+        }
+        Request::Reset { .. } => unreachable!(),
+    }
+}
+
+fn main() -> io::Result<()> {
+    let mut sim = None;
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let (reply, bytes) =
+            handle(&mut sim, &line?).unwrap_or_else(|e| (json!({"error": e}), vec![]));
+        writeln!(out, "{reply}")?;
+        out.write_all(&bytes)?;
+        out.flush()?;
+    }
+    Ok(())
 }

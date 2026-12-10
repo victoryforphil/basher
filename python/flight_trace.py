@@ -1,0 +1,48 @@
+"""One row per observation. Actions and rewards describe the preceding step."""
+import csv
+from pathlib import Path
+
+import numpy as np
+
+
+class FlightTrace:
+    fields = ("time_s", "tick", "x", "y", "z", "vx", "vy", "vz", "qx", "qy", "qz", "qw",
+              "wx", "wy", "wz", "goal_x", "goal_y", "goal_z", "fl", "fr", "rr", "rl",
+              "reward", "outcome")
+
+    def __init__(self):
+        self.rows = []
+
+    def append(self, dt, info, state, motors, reward):
+        values = (dt * info["ticks"], info["ticks"], *map(float, state), *map(float, motors),
+                  reward, info.get("outcome") or "")
+        self.rows.append(dict(zip(self.fields, values, strict=True)))
+
+    def save(self, path):
+        with Path(path).open("w", newline="") as file:
+            writer = csv.DictWriter(file, fieldnames=self.fields)
+            writer.writeheader()
+            writer.writerows(self.rows)
+
+    @classmethod
+    def load(cls, path):
+        trace = cls()
+        with Path(path).open(newline="") as file:
+            reader = csv.DictReader(file)
+            if reader.fieldnames != list(cls.fields):
+                raise ValueError("expected a Basher flight CSV")
+            for row in reader:
+                trace.rows.append({k: (v if k == "outcome" else float(v)) for k, v in row.items()})
+        if not trace.rows:
+            raise ValueError("trace contains no samples")
+        return trace
+
+    def summary(self):
+        last = self.rows[-1]
+        positions = np.array([[row[k] for k in ("x", "y", "z")] for row in self.rows])
+        path = np.linalg.norm(np.diff(positions, axis=0), axis=1).sum()
+        goal = [last[k] for k in ("goal_x", "goal_y", "goal_z")]
+        return {"outcome": last["outcome"] or "in progress", "seconds": last["time_s"],
+                "samples": len(self.rows), "path_m": float(path),
+                "goal_error_m": float(np.linalg.norm(positions[-1] - goal)),
+                "return": sum(row["reward"] for row in self.rows)}

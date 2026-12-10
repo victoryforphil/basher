@@ -1,2 +1,96 @@
-# basher
-A small re-run powered Rust Quad Copter controls simulation,. 
+# Basher
+
+A headless FPV quad simulator for writing controllers and training Gymnasium policies.
+The Rust library advances one quad at 240 Hz. Request an onboard camera frame when
+you need pixels; state-only episodes don't run the renderer.
+
+## Open the flight studio
+
+```sh
+cargo build --release --locked
+python -m venv .venv
+source .venv/bin/activate
+pip install -r python/requirements.txt
+python python/studio.py
+```
+
+![Two simulated flights in the studio, gate cruise on the left and altitude hold on the right](docs/studio.png)
+
+Press **Run** to compare the gate cruise and altitude PID on separate simulator
+processes. Pause, step one action, change playback speed, or reset both runs.
+Each panel can load its own course and controller. **Inspect** snapshots the
+current trace for plotting and scrubbing; **Export CSV** saves it. Studio and
+the course editor need Tk and a desktop; training and video capture do not.
+
+## Examples and analysis
+
+```sh
+python python/altitude_hold.py --speed 2
+python python/gate_flight.py --trace flight.csv
+python python/trace_inspector.py flight.csv
+python python/trace_inspector.py --summary flight.csv
+```
+
+The altitude example climbs from 1 m to 2 m. `--speed 2` plays ten simulated seconds in
+five wall-clock seconds if the host keeps up. Omit the flag to run unpaced.
+Both modes use the same integration step.
+
+The gate example uses ground-truth state feedback to fly the straight course.
+To record the actual onboard frames as a standard video:
+
+```sh
+python python/gate_flight.py --rgb --trace flight.csv | ffmpeg -f rawvideo \
+  -pixel_format rgb24 -video_size 320x180 -framerate 30 -i - -pix_fmt yuv420p flight.mp4
+```
+
+## Use the environment
+
+Run with `PYTHONPATH=python` from the repo root:
+
+```python
+from basher_env import BasherEnv
+
+with BasherEnv(vision=True, repeat=8, limit=7200) as env:
+    obs, info = env.reset(options={"wind": [0, 1, 0]})
+    while True:
+        obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
+        rgb = obs["rgb"]  # H × W × 3, uint8; OpenCV expects BGR: rgb[:, :, ::-1]
+        if terminated or truncated:
+            break
+```
+
+- **Action:** four thrust fractions in `[0,1]`, ordered front-left, front-right,
+  rear-right, rear-left. Level hover is about `0.436` on all four motors.
+- **Observation:** position (world m), velocity (world m/s), body-to-world
+  quaternion (xyzw), body angular velocity (rad/s), goal position (world m).
+  At reset the body axes are +X forward, +Y left, +Z up. With vision enabled
+  you get `{"state", "rgb"}`. `env.render()` also returns RGB on demand.
+- **Clock:** `repeat=8` holds each action for up to eight ticks (30 Hz control).
+  Steps stop early at contact or goal. `info["ticks"] / 240` is elapsed sim time.
+- **Reward:** reduction in distance to goal in metres, plus 10 on goal or minus
+  10 on collision. Timeout truncates the episode; goal or collision terminates it.
+- **Reset:** restores the scene, level pose, zero velocities and hovering motors.
+  Override scene fields via `options`; the base simulation uses no randomness.
+  `BasherEnv(wind_jitter=1.0)` adds an independent uniform ±1 m/s offset per
+  world axis on reset. `reset(seed=...)` reproduces the wind, reported in `info`.
+  Each environment has its own child process and can be used by a vectorized trainer.
+
+## Edit a course
+
+`python python/scene_editor.py scenes/course.json` opens a top-down editor
+(requires Tk and a desktop). Drag rectangles to add walls; click to place the
+spawn or goal at the selected height. Save as JSON, then pass the file to
+`BasherEnv(scene="my-course.json")`. Coordinates and obstacle min/max bounds
+are in metres; wind is a world velocity in m/s. **Model…** edits airframe mass,
+inertia, thrust, drag, rotor lag, wind, and camera FOV/tilt. The editor validates
+changes with the Rust simulator. In Studio, reset to reload a saved course.
+
+## Rust and verification
+
+Native controllers use `Sim::new`, `Sim::step`, and `Sim::state` directly.
+See [simulator design](docs/designs/simulator.md) for the model, protocol, and limits.
+
+```sh
+cargo test
+python -m unittest discover -s python
+```

@@ -1,0 +1,74 @@
+"""Inspect a flight trace, or compare several runs with --summary."""
+import argparse
+import json
+from pathlib import Path
+import tkinter as tk
+from tkinter import ttk
+
+from flight_trace import FlightTrace
+
+
+class TraceInspector:
+    def __init__(self, window, trace):
+        self.trace = trace
+        window.title("Basher · Trace inspector")
+        summary = trace.summary()
+        ttk.Label(window, padding=10, text=(
+            f"{summary['outcome'].upper()}    {summary['seconds']:.2f} s    "
+            f"path {summary['path_m']:.2f} m    goal error {summary['goal_error_m']:.2f} m    "
+            f"return {summary['return']:.2f}")).pack()
+        self.field = tk.StringVar(value="z")
+        box = ttk.Combobox(window, textvariable=self.field, state="readonly",
+                           values=trace.fields[2:-1])
+        box.pack()
+        box.bind("<<ComboboxSelected>>", lambda _: self.plot())
+        self.canvas = tk.Canvas(window, width=600, height=170, bg="#18212b")
+        self.canvas.pack(padx=10, pady=8)
+        self.value = ttk.Label(window, padding=6)
+        self.value.pack()
+        self.index = tk.Scale(window, from_=0, to=len(trace.rows)-1, orient="horizontal",
+                              length=600, command=lambda _: self.cursor())
+        self.index.pack()
+        self.plot()
+
+    def x(self, row):
+        return 10 + 580 * row["time_s"] / max(1e-9, self.trace.rows[-1]["time_s"])
+
+    def plot(self):
+        self.canvas.delete("all")
+        key = self.field.get()
+        values = [r[key] for r in self.trace.rows]
+        low, high = min(values), max(values)
+        points = []
+        for row, value in zip(self.trace.rows, values):
+            y = 85 if high == low else 145 - 120 * (value-low)/(high-low)
+            points.extend((self.x(row), y))
+        if len(points) >= 4:
+            self.canvas.create_line(*points, fill="#73d9b3", width=2)
+        self.canvas.create_text(8, 8, anchor="nw", text=f"{key}   {low:.3f} … {high:.3f}", fill="white")
+        self.cursor()
+
+    def cursor(self):
+        row = self.trace.rows[self.index.get()]
+        x = self.x(row)
+        self.canvas.delete("cursor")
+        self.canvas.create_line(x, 20, x, 155, fill="#eabe62", tags="cursor")
+        self.value.configure(text=f"t = {row['time_s']:.3f} s     {self.field.get()} = {row[self.field.get()]:.4f}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("traces", type=Path, nargs="+")
+    parser.add_argument("--summary", action="store_true")
+    args = parser.parse_args()
+    root = None
+    for path in args.traces:
+        trace = FlightTrace.load(path)
+        if args.summary:
+            print(json.dumps({"file": str(path), **trace.summary()}))
+        else:
+            window = tk.Toplevel(root) if root else tk.Tk()
+            root = root or window
+            TraceInspector(window, trace)
+    if root:
+        root.mainloop()

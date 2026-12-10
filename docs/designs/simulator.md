@@ -1,0 +1,54 @@
+---
+title: Fixed-step quad simulation
+tags: [physics, gym, vision]
+status: active
+---
+# Fixed-step quad simulation
+
+## Context
+
+A PID loop and a vision policy need identical flight dynamics. A viewer's frame
+rate and the time spent computing an action must not change the trajectory.
+
+## Architecture
+
+- `src/physics/`: motor lag, X-frame thrust mixing, rigid-body translation and
+  rotation, quadratic body-axis drag relative to wind. Motor state persists
+  between actions. The dynamics integrator knows nothing about rewards or goals.
+- `src/world/`: spawn, goal, wind and axis-aligned solid boxes. Episode setup
+  checks bounds and clearance. The editor writes this same model.
+- `src/episode/`: owns one scene, vehicle state, motor bank and integer clock.
+  Checks contact, goal and timeout after each tick, in that order.
+- `src/camera/`: reads a pose and scene and raycasts boxes, the goal marker and
+  checkerboard ground. Rendering does not advance the clock.
+- `src/main.rs`: a local stdio host for the library. `python/basher_client.py`
+  owns its process and framing; `python/basher_env.py` owns Gym semantics.
+- `python/flight_session.py` runs a reference policy through the public Gym adapter
+  and appends observation/action pairs to `FlightTrace`. Both Studio panels and
+  the gate example use this path. CSVs can be inspected without a simulator.
+
+## Interfaces
+
+The host accepts one JSON request per line and returns one JSON line. `reset`
+needs `scene` and `limit` (ticks); `step` needs `action` and `repeat`. Both return
+`state`; reset also returns `dt` and `hover_fraction`. Step returns `reward`, `outcome` and `ticks`. Errors have an `error`
+string. `render` takes `width` and `height`; its `{"bytes": N}` header is followed
+immediately by N raw RGB bytes, with no trailing newline. EOF closes the host.
+
+## Trade-offs
+
+A local process keeps native builds independent of the Python ABI and isolates
+parallel environments. It copies each requested frame. The CPU camera has no
+display or GPU dependency; its cost scales with pixels times box count.
+
+## Current status
+
+Each episode models a single quad. A scene's optional `airframe` object sets mass,
+diagonal inertia, per-rotor peak thrust, rotor time constant, and XYZ quadratic
+drag coefficients. The command is a thrust fraction: motors lag in rotor speed
+and thrust scales with squared speed. World angular momentum is carried through
+each body rotation. The model uses fixed X-frame lever arms (±0.1 m).
+Contact uses a 15 cm sphere sampled at physics ticks and ends the flight;
+there is no bounce, sliding, or continuous collision solver. The optional
+`camera` sets `horizontal_fov_deg` (default 90) and `tilt_deg` (default 0, positive up). State observations are
+ground truth. There is no sensor noise, vibration, or calibrated airframe yet.
