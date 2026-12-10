@@ -34,7 +34,9 @@ The host accepts one JSON request per line and returns one JSON line. `reset`
 needs `scene` and `limit` (ticks); `step` needs `action` and `repeat`. Both return
 `state`; reset also returns `dt` and `hover_fraction`. Step returns `reward`, `outcome` and `ticks`. Errors have an `error`
 string. `render` takes `width` and `height`; its `{"bytes": N}` header is followed
-immediately by N raw RGB bytes, with no trailing newline. EOF closes the host.
+immediately by N raw RGB bytes, with no trailing newline. A render request with
+`"profile": true` also returns `render_ns` in the header, measuring only the
+`render_rgb` call. EOF closes the host.
 
 ## Trade-offs
 

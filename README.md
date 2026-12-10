@@ -41,6 +41,8 @@ The benchmark replays the same gate flight with state-only, 160×96 RGB, and
 frame transfer, and checks that every mode produces the same flight state,
 reward, and termination. Startup, reset, policy inference, and verification
 are outside the timed interval.
+Add `--camera` for a second pass that measures Rust rendering inside each frame
+request and reports the remaining round-trip time through the Python payload read.
 
 The gate example uses ground-truth state feedback to fly the straight course.
 To inspect your own controller, wrap the base environment in `RecordFlight`

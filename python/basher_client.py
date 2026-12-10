@@ -21,8 +21,15 @@ class BasherClient:
 
     def frame(self, width, height):
         reply = self.request("render", width=width, height=height)
-        data = self.proc.stdout.read(reply["bytes"])
-        if len(data) != reply["bytes"]:
+        return self._read_frame(reply["bytes"])
+
+    def profiled_frame(self, width, height):
+        reply = self.request("render", width=width, height=height, profile=True)
+        return self._read_frame(reply["bytes"]), reply["render_ns"]
+
+    def _read_frame(self, length):
+        data = self.proc.stdout.read(length)
+        if len(data) != length:
             raise RuntimeError("incomplete FPV frame")
         return data
 

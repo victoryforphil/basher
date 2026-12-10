@@ -2,13 +2,25 @@ use basher::{Scene, Sim};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
+use std::time::Instant;
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
 enum Request {
-    Reset { scene: Scene, limit: u32 },
-    Step { action: [f32; 4], repeat: u32 },
-    Render { width: usize, height: usize },
+    Reset {
+        scene: Scene,
+        limit: u32,
+    },
+    Step {
+        action: [f32; 4],
+        repeat: u32,
+    },
+    Render {
+        width: usize,
+        height: usize,
+        #[serde(default)]
+        profile: bool,
+    },
 }
 
 fn handle(sim: &mut Option<Sim>, line: &str) -> Result<(Value, Vec<u8>), String> {
@@ -28,9 +40,19 @@ fn handle(sim: &mut Option<Sim>, line: &str) -> Result<(Value, Vec<u8>), String>
                 vec![],
             ))
         }
-        Request::Render { width, height } => {
+        Request::Render {
+            width,
+            height,
+            profile,
+        } => {
+            let start = profile.then(Instant::now);
             let pixels = basher::render_rgb(sim.scene(), sim.state(), width, height)?;
-            Ok((json!({"bytes": pixels.len()}), pixels))
+            let elapsed = start.map(|t| t.elapsed());
+            let mut header = json!({"bytes": pixels.len()});
+            if let Some(duration) = elapsed {
+                header["render_ns"] = json!(duration.as_nanos() as u64);
+            }
+            Ok((header, pixels))
         }
         Request::Reset { .. } => unreachable!(),
     }
