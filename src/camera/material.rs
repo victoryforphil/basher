@@ -16,6 +16,14 @@ pub fn haze(color: [u8; 3], depth: f32) -> [u8; 3] {
     rgb(tint.lerp(HORIZON, depth / (depth + 36.0)))
 }
 
+pub fn ground(point: Vec3) -> [u8; 3] {
+    if (point.x.floor() + point.y.floor()).rem_euclid(2.0) < 1.0 {
+        [77, 92, 75]
+    } else {
+        [108, 121, 98]
+    }
+}
+
 pub fn wall(point: Vec3, face: usize) -> [u8; 3] {
     let across = if face == 0 { point.y } else { point.x };
     let up = if face == 2 { point.y } else { point.z };

@@ -27,7 +27,47 @@ fn box_hit(origin: Vec3, ray: Vec3, b: &Obstacle) -> Option<(f32, usize)> {
     (far >= near).then_some((near, face))
 }
 
-/// Row-major RGB8, pinhole camera with a 90-degree horizontal field of view.
+enum Surface {
+    Sky,
+    Ground,
+    Wall(usize),
+    Goal,
+}
+
+fn pixel(scene: &Scene, origin: Vec3, ray: Vec3) -> [u8; 3] {
+    let (mut depth, mut surface) = if ray.z < 0.0 {
+        (-origin.z / ray.z, Surface::Ground)
+    } else {
+        (f32::INFINITY, Surface::Sky)
+    };
+    for obstacle in &scene.obstacles {
+        if let Some((t, face)) = box_hit(origin, ray, obstacle) {
+            if t < depth {
+                depth = t;
+                surface = Surface::Wall(face);
+            }
+        }
+    }
+    let delta = scene.goal - origin;
+    let center = delta.dot(ray) / ray.length_squared();
+    let chord = GOAL_RADIUS.powi(2) - (delta - center * ray).length_squared();
+    if chord >= 0.0 {
+        let half = (chord / ray.length_squared()).sqrt();
+        if center + half > 0.0 && center - half < depth {
+            depth = (center - half).max(0.0);
+            surface = Surface::Goal;
+        }
+    }
+    let color = match surface {
+        Surface::Sky => return material::sky(ray),
+        Surface::Ground => material::ground(origin + depth * ray),
+        Surface::Wall(face) => material::wall(origin + depth * ray, face),
+        Surface::Goal => [55, 238, 153],
+    };
+    material::haze(color, depth)
+}
+
+/// Row-major RGB8 from the scene's pinhole camera.
 pub fn render_rgb(
     scene: &Scene,
     state: State,
@@ -51,39 +91,7 @@ pub fn render_rgb(
                     half_span - (x as f32 + 0.5) * scale,
                     (height as f32 * 0.5 - y as f32 - 0.5) * scale,
                 );
-            let mut color = material::sky(ray);
-            let mut depth = f32::INFINITY;
-            if ray.z < 0.0 {
-                depth = -origin.z / ray.z;
-                let p = origin + depth * ray;
-                color = if (p.x.floor() + p.y.floor()).rem_euclid(2.0) < 1.0 {
-                    [77, 92, 75]
-                } else {
-                    [108, 121, 98]
-                };
-            }
-            for b in &scene.obstacles {
-                if let Some((t, face)) = box_hit(origin, ray, b) {
-                    if t < depth {
-                        depth = t;
-                        color = material::wall(origin + ray * t, face);
-                    }
-                }
-            }
-            let delta = scene.goal - origin;
-            let center = delta.dot(ray) / ray.length_squared();
-            let chord = GOAL_RADIUS.powi(2) - (delta - center * ray).length_squared();
-            if chord >= 0.0 {
-                let half = (chord / ray.length_squared()).sqrt();
-                if center + half > 0.0 && center - half < depth {
-                    color = [55, 238, 153];
-                    depth = (center - half).max(0.0);
-                }
-            }
-            if depth.is_finite() {
-                color = material::haze(color, depth);
-            }
-            frame.extend_from_slice(&color);
+            frame.extend_from_slice(&pixel(scene, origin, ray));
         }
     }
     Ok(frame)
