@@ -8,6 +8,27 @@ import unittest
 
 
 class HeadlessSummaryTest(unittest.TestCase):
+    def test_summary_reports_damaged_field_and_source_line(self):
+        from flight_trace import FlightTrace
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "damaged.csv"
+            header = FlightTrace.fields
+            valid = ["0"] * (len(header) - 1) + [""]
+            invalid = valid.copy()
+            invalid[header.index("vz")] = "unknown"
+            for row, diagnostic in ((invalid, "vz: expected a number"),
+                                    (valid[:-1], "missing field outcome")):
+                with self.subTest(diagnostic=diagnostic):
+                    path.write_text("\n".join(",".join(fields) for fields in (header, valid, row)) + "\n")
+                    command = [sys.executable, str(Path(__file__).with_name("trace_inspector.py")),
+                               "--summary", str(path)]
+                    result = subprocess.run(command, capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(f"{path}:3: {diagnostic}", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+
     def test_summary_reads_multiple_traces_without_tk(self):
         from gate_flight import fly
 

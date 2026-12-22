@@ -1,5 +1,6 @@
 """One row per observation. Actions and rewards describe the preceding step."""
 import csv
+import math
 from pathlib import Path
 
 import numpy as np
@@ -34,16 +35,37 @@ class FlightTrace:
     def load(cls, path):
         trace = cls()
         with Path(path).open(newline="") as file:
-            reader = csv.DictReader(file)
-            header = tuple(reader.fieldnames or ())
-            if header not in (cls.fields, cls.legacy_fields):
-                raise ValueError("expected a Basher flight CSV")
-            trace.fields = header
-            for row in reader:
-                trace.rows.append({k: (v if k == "outcome" else float(v)) for k, v in row.items()})
+            reader = csv.reader(file, strict=True)
+            try:
+                header = tuple(next(reader, ()))
+                if header not in (cls.fields, cls.legacy_fields):
+                    raise ValueError(f"{path}: expected a Basher flight CSV header")
+                trace.fields = header
+                for values in reader:
+                    if values:
+                        trace.rows.append(cls._parse_row(header, values, f"{path}:{reader.line_num}"))
+            except csv.Error as error:
+                raise ValueError(f"{path}:{reader.line_num}: {error}") from error
         if not trace.rows:
-            raise ValueError("trace contains no samples")
+            raise ValueError(f"{path}: trace contains no samples")
         return trace
+
+    @staticmethod
+    def _parse_row(header, values, location):
+        if len(values) < len(header):
+            raise ValueError(f"{location}: missing field {header[len(values)]}")
+        if len(values) > len(header):
+            raise ValueError(f"{location}: unexpected field after {header[-1]}")
+        row = dict(zip(header, values))
+        for field in header[:-1]:  # The final outcome may be empty; all other fields are numeric.
+            try:
+                number = float(row[field])
+            except ValueError as error:
+                raise ValueError(f"{location}: {field}: expected a number, got {row[field]!r}") from error
+            if not math.isfinite(number):
+                raise ValueError(f"{location}: {field}: expected a finite number")
+            row[field] = number
+        return row
 
     def summary(self):
         last = self.rows[-1]
