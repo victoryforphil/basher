@@ -1,4 +1,4 @@
-use basher::{render_rgb, Outcome, Scene, Sim, HOVER};
+use basher::{render_rgb, Outcome, Scene, Sim, DT, HOVER};
 
 fn course() -> Scene {
     serde_json::from_str(include_str!("../scenes/course.json")).unwrap()
@@ -13,6 +13,34 @@ fn level_hover_holds_until_time_limit() {
     assert_eq!(sim.ticks(), 240);
     assert_eq!(sim.outcome(), Some(Outcome::Timeout));
     assert!(sim.step([HOVER; 4], 1).is_err());
+}
+
+#[test]
+fn collective_step_velocity_matches_rotor_speed_response() {
+    for lag in [0.025, 0.1] {
+        for demand in [0.2_f32, 0.8] {
+            let mut scene = course();
+            scene.airframe.rotor_lag_s = lag;
+            scene.airframe.drag = glam::Vec3::ZERO;
+            let hover_speed = f64::from(scene.airframe.hover_fraction()).sqrt();
+            let target_speed = f64::from(demand).sqrt();
+            let max_accel =
+                4.0 * f64::from(scene.airframe.motor_thrust_n) / f64::from(scene.airframe.mass_kg);
+            let mut sim = Sim::new(scene, 240).unwrap();
+            let mut expected_velocity = 0.0;
+            for tick in 1..=60 {
+                // Evaluate the exact rotor speed at this tick independently of the motor update.
+                let time = f64::from(tick) * f64::from(DT);
+                let speed =
+                    target_speed + (hover_speed - target_speed) * (-time / f64::from(lag)).exp();
+                expected_velocity += f64::from(DT) * (max_accel * speed * speed - 9.81);
+                sim.step([demand; 4], 1).unwrap();
+                let actual = f64::from(sim.state().velocity.z);
+                assert!((actual - expected_velocity).abs() < 1e-5,
+                    "lag={lag}, demand={demand}, tick={tick}: expected {expected_velocity}, got {actual}");
+            }
+        }
+    }
 }
 
 #[test]
