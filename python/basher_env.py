@@ -1,5 +1,6 @@
 """Gymnasium adapter for one local headless Basher process per environment."""
 import json
+from numbers import Real
 from pathlib import Path
 from basher_client import BasherClient
 
@@ -8,6 +9,17 @@ import numpy as np
 from gymnasium import spaces
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _wind_vector(value):
+    # Preserve component types until validation: NumPy otherwise promotes mixed booleans and numbers.
+    components = np.asarray(value, dtype=object)
+    if components.shape != (3,) or not all(isinstance(v, Real) and not isinstance(v, bool) for v in components):
+        raise ValueError("wind must be an XYZ vector of three numbers")
+    wind = components.astype(np.float64)
+    if not np.isfinite(wind).all():
+        raise ValueError("wind components must be finite")
+    return wind
 
 
 class BasherEnv(gym.Env):
@@ -51,11 +63,12 @@ class BasherEnv(gym.Env):
         return {"state": vector, "rgb": self.render()} if self.vision else vector
 
     def reset(self, *, seed=None, options=None):
-        super().reset(seed=seed)
         scene = {**self.scene, **(options or {})}
+        wind = _wind_vector(scene.get("wind", [0, 0, 0]))
+        super().reset(seed=seed)
         if self.wind_jitter:
-            offset = self.np_random.uniform(-self.wind_jitter, self.wind_jitter, 3)
-            scene["wind"] = (np.asarray(scene.get("wind", [0, 0, 0])) + offset).tolist()
+            wind += self.np_random.uniform(-self.wind_jitter, self.wind_jitter, 3)
+        scene["wind"] = wind.tolist()
         reply = self.client.request("reset", scene=scene, limit=self.limit)
         self.goal = list(scene["goal"])
         return self._observe(reply["state"]), {"ticks": 0, "dt": reply["dt"],

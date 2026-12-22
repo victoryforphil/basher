@@ -137,6 +137,20 @@ class FlightLoopTest(unittest.TestCase):
             self.assertAlmostEqual(result["goal_error_m"], 0.35, places=5)
             self.assertGreater(result["path_m"], 5)
 
+    def test_wind_validation_precedes_jitter(self):
+        base = [2, -1, 0.5]
+        for jitter in (0, 0.5):
+            with BasherEnv(wind_jitter=jitter) as env:
+                _, first = env.reset(seed=19, options={"wind": base})
+                for invalid in (2, [2], [[2, 1, 0]], [True, 0, 1], [0, 0, np.nan]):
+                    with self.subTest(jitter=jitter, wind=invalid), self.assertRaisesRegex(ValueError, "wind"):
+                        env.reset(options={"wind": invalid})
+                _, second = env.reset(options={"wind": base})
+                rng = np.random.default_rng(19)
+                for sample in (first, second):
+                    expected = base + rng.uniform(-jitter, jitter, 3)
+                    np.testing.assert_allclose(sample["wind"], expected)
+
     def test_seeded_wind_and_camera_mount(self):
         with BasherEnv(wind_jitter=1.5, vision=True) as env:
             level, info = env.reset(seed=7)
