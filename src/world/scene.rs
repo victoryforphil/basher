@@ -11,6 +11,8 @@ pub struct Scene {
     #[serde(default)]
     pub camera: crate::Camera,
     pub spawn: Vec3,
+    #[serde(default)]
+    pub spawn_rpy_deg: Vec3,
     pub goal: Vec3,
     #[serde(default)]
     pub wind: Vec3,
@@ -52,6 +54,9 @@ impl Scene {
         }
         if !self.spawn.is_finite() || !self.goal.is_finite() || !self.wind.is_finite() {
             return Err("scene coordinates must be finite");
+        }
+        if !self.spawn_rpy_deg.is_finite() {
+            return Err("spawn roll, pitch and yaw must be finite");
         }
         if self
             .obstacles

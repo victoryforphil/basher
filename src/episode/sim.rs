@@ -18,8 +18,18 @@ impl Sim {
         if limit == 0 {
             return Err("tick limit must be positive");
         }
+        let angles = scene.spawn_rpy_deg;
+        let attitude = glam::Quat::from_euler(
+            glam::EulerRot::ZYX,
+            angles.z.to_radians(),
+            angles.y.to_radians(),
+            angles.x.to_radians(),
+        );
         Ok(Self {
-            state: State::level(scene.spawn),
+            state: State {
+                attitude,
+                ..State::level(scene.spawn)
+            },
             motors: Motors::hovering(&scene.airframe),
             wind: scene.wind_at(0.0),
             scene,

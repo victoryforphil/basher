@@ -13,6 +13,25 @@ from record_flight import RecordFlight
 
 
 class FlightLoopTest(unittest.TestCase):
+    def test_spawn_attitude_rotates_camera_and_thrust_on_reset(self):
+        with BasherEnv(vision=True, repeat=1) as env:
+            level, info = env.reset()
+            np.testing.assert_array_equal(level["state"][6:10], [0, 0, 0, 1])
+            tilted, _ = env.reset(options={"spawn_rpy_deg": [30, 0, 90]})
+            sin15, cos15 = np.sin(np.pi / 12), np.cos(np.pi / 12)
+            expected = np.array([sin15, sin15, cos15, cos15]) / np.sqrt(2)
+            np.testing.assert_allclose(tilted["state"][6:10], expected, atol=1e-6)
+            self.assertFalse(np.array_equal(level["rgb"], tilted["rgb"]))
+            step, *_ = env.step([info["hover_fraction"]] * 4)
+            # A 30° roll tilts thrust left-to-right; yaw 90° turns that toward world +X.
+            accel = 9.81 * np.array([0.5, 0, np.cos(np.pi / 6) - 1])
+            np.testing.assert_allclose(step["state"][3:6], accel * info["dt"], atol=1e-6)
+            with self.assertRaises(ValueError):
+                env.reset(options={"spawn_rpy_deg": [30, 90]})
+            restored, _ = env.reset()
+            np.testing.assert_array_equal(restored["state"], level["state"])
+            np.testing.assert_array_equal(restored["rgb"], level["rgb"])
+
     def test_gust_restarts_at_reset_and_is_independent_of_action_repeat(self):
         def rollout(env, gust):
             _, info = env.reset(options={"wind": [1, 0, 0], "gust": gust})

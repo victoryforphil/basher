@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 
 class SceneSettings:
     fields = (
+        ("spawn_rpy_deg", "", "Spawn roll, pitch, yaw (°)"),
         ("wind", "", "Wind XYZ (m/s)"),
         ("gust", "amplitude", "Gust peak XYZ (m/s)"),
         ("gust", "period_s", "Gust period (s)"),

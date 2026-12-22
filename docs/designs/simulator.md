@@ -50,6 +50,10 @@ display or GPU dependency; its cost scales with pixels times box count.
 
 ## Current status
 
+`spawn_rpy_deg` is optional `[roll, pitch, yaw]` in degrees, default `[0, 0, 0]`.
+The initial body-to-world rotation is `Rz(yaw) Ry(pitch) Rx(roll)`; linear
+velocity and body rates start at zero regardless of orientation.
+
 Each episode models a single quad. A scene's optional `airframe` object sets mass,
 diagonal inertia, per-rotor peak thrust, rotor time constant, and XYZ quadratic
 drag coefficients. The command is a thrust fraction: motors lag in rotor speed

@@ -100,13 +100,17 @@ with BasherEnv(vision=True, repeat=8, limit=7200) as env:
   rear-right, rear-left. Level hover is about `0.436` on all four motors.
 - **Observation:** position (world m), velocity (world m/s), body-to-world
   quaternion (xyzw), body angular velocity (rad/s), goal position (world m).
-  At reset the body axes are +X forward, +Y left, +Z up. With vision enabled
+  Body axes are +X forward, +Y left, +Z up. With vision enabled
   you get `{"state", "rgb"}`. `env.render()` also returns RGB on demand.
 - **Clock:** `repeat=8` holds each action for up to eight ticks (30 Hz control).
   Steps stop early at contact or goal. `info["ticks"] / 240` is elapsed sim time.
 - **Reward:** reduction in distance to goal in metres, plus 10 on goal or minus
   10 on collision. Timeout truncates the episode; goal or collision terminates it.
-- **Reset:** restores the scene, level pose, zero velocities and hovering motors.
+- **Reset:** restores the scene's spawn pose, zero velocities and hover motor speeds.
+  By default the quad is level and points along world +X. To start tilted, use
+  `env.reset(options={"spawn_rpy_deg": [30, 0, 90]})` or enter the roll, pitch,
+  and yaw in the editor's **Model…** dialog. Angles use right-hand rotations;
+  yaw +90° turns the nose toward world +Y. The FPV camera follows the body.
   Override scene fields via `options`; the base simulation uses no randomness.
   `BasherEnv(wind_jitter=1.0)` adds an independent uniform ±1 m/s offset per
   world axis on reset. `reset(seed=...)` reproduces the wind, reported in `info`.
