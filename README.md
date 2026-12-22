@@ -36,6 +36,9 @@ The altitude example climbs from 1 m to 2 m. `--speed 2` plays ten simulated sec
 five wall-clock seconds if the host keeps up. Omit the flag to run unpaced.
 Both modes use the same integration step.
 
+On a headless training host, `python python/trace_inspector.py --summary a.csv b.csv`
+prints one JSON result per file in argument order. This mode needs neither Tk nor a display.
+
 The benchmark replays the same gate flight with state-only, 160×96 RGB, and
 320×180 RGB observations. It times the public Gym `step()` call, including
 frame transfer, and checks that every mode produces the same flight state,

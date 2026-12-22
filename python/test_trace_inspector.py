@@ -1,7 +1,29 @@
+import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
+
+
+class HeadlessSummaryTest(unittest.TestCase):
+    def test_summary_reads_multiple_traces_without_tk(self):
+        from gate_flight import fly
+
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            # Make Tk unavailable even on developer machines with desktop support.
+            (folder / "tkinter.py").write_text("raise ImportError('Tk not installed')\n")
+            first, second = folder / "a.csv", folder / "b.csv"
+            summary = fly(trace=first)
+            second.write_bytes(first.read_bytes())
+            command = [sys.executable, str(Path(__file__).with_name("trace_inspector.py")),
+                       "--summary", str(first), str(second)]
+            result = subprocess.run(command, check=True, capture_output=True, text=True,
+                                    env={**os.environ, "DISPLAY": "", "PYTHONPATH": tmp})
+            rows = [json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual(rows, [{"file": str(path), **summary} for path in (first, second)])
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")

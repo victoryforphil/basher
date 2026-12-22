@@ -2,14 +2,15 @@
 import argparse
 import json
 from pathlib import Path
-import tkinter as tk
-from tkinter import ttk
 
 from flight_trace import FlightTrace
 
 
 class TraceInspector:
     def __init__(self, window, trace):
+        import tkinter as tk
+        from tkinter import ttk
+
         self.trace = trace
         window.title("Basher · Trace inspector")
         summary = trace.summary()
@@ -66,19 +67,24 @@ class TraceInspector:
         self.value.configure(text=f"t = {row['time_s']:.3f} s     {readings}")
 
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("traces", type=Path, nargs="+")
     parser.add_argument("--summary", action="store_true")
     args = parser.parse_args()
-    root = None
-    for path in args.traces:
-        trace = FlightTrace.load(path)
-        if args.summary:
-            print(json.dumps({"file": str(path), **trace.summary()}))
-        else:
-            window = tk.Toplevel(root) if root else tk.Tk()
-            root = root or window
-            TraceInspector(window, trace)
-    if root:
-        root.mainloop()
+    if args.summary:
+        for path in args.traces:
+            print(json.dumps({"file": str(path), **FlightTrace.load(path).summary()}))
+        return
+
+    import tkinter as tk
+
+    root = tk.Tk()
+    for index, path in enumerate(args.traces):
+        window = tk.Toplevel(root) if index else root
+        TraceInspector(window, FlightTrace.load(path))
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
