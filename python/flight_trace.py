@@ -42,8 +42,17 @@ class FlightTrace:
                     raise ValueError(f"{path}: expected a Basher flight CSV header")
                 trace.fields = header
                 for values in reader:
-                    if values:
-                        trace.rows.append(cls._parse_row(header, values, f"{path}:{reader.line_num}"))
+                    if not values:
+                        continue
+                    location = f"{path}:{reader.line_num}"
+                    row = cls._parse_row(header, values, location)
+                    if trace.rows:
+                        previous = trace.rows[-1]
+                        for field in ("tick", "time_s"):
+                            if row[field] <= previous[field]:
+                                raise ValueError(f"{location}: {field}: expected a value greater than "
+                                                 f"{previous[field]:g}, got {row[field]:g}")
+                    trace.rows.append(row)
             except csv.Error as error:
                 raise ValueError(f"{path}:{reader.line_num}: {error}") from error
         if not trace.rows:

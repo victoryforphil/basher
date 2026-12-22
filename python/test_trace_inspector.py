@@ -8,6 +8,27 @@ import unittest
 
 
 class HeadlessSummaryTest(unittest.TestCase):
+    def test_trace_clock_advances_even_when_the_final_step_is_short(self):
+        from basher_env import BasherEnv
+        from flight_trace import FlightTrace
+        from record_flight import RecordFlight
+
+        with TemporaryDirectory() as tmp, RecordFlight(BasherEnv(repeat=8, limit=10)) as env:
+            _, info = env.reset()
+            for _ in range(2):
+                env.step([info["hover_fraction"]] * 4)
+            path = Path(tmp) / "clock.csv"
+            env.trace.save(path)
+            rows = FlightTrace.load(path).rows
+            self.assertEqual([row["tick"] for row in rows], [0, 8, 10])
+            for field in ("tick", "time_s"):
+                for value in (rows[1][field], rows[0][field]):
+                    with self.subTest(field=field, value=value):
+                        env.trace.rows[-1] = {**rows[-1], field: value}
+                        env.trace.save(path)
+                        with self.assertRaisesRegex(ValueError, rf"clock\.csv:4: {field}:"):
+                            FlightTrace.load(path)
+
     def test_summary_reports_damaged_field_and_source_line(self):
         from flight_trace import FlightTrace
 
