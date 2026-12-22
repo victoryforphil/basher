@@ -1,4 +1,7 @@
 import os
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -25,7 +28,7 @@ class StudioTest(unittest.TestCase):
         self.assertTrue(any(isinstance(child, tk.Toplevel) for child in ui.panels[0].winfo_children()))
         ui.reset()
         self.assertEqual([p.flight.info["ticks"] for p in ui.panels], [0, 0])
-        ui.edit()
+        ui.edit(ui.panels[0].path)
         editor, = ui.editors
         editor.apply({**editor.scene, "wind": [2, 0, 0]})
         with patch("scene_editor.messagebox.askyesnocancel", return_value=None):
@@ -36,3 +39,40 @@ class StudioTest(unittest.TestCase):
         with patch("scene_editor.messagebox.askyesnocancel", return_value=False):
             editor.close()
         self.assertFalse(ui.editors)
+
+    def test_edit_right_course_keeps_left_flight_running_from_its_own_scene(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from basher_env import ROOT
+        from studio import Studio
+
+        with TemporaryDirectory() as folder:
+            left_path = Path(folder) / "left.json"
+            right_path = Path(folder) / "right.json"
+            original = (ROOT / "scenes/course.json").read_bytes()
+            left_path.write_bytes(original)
+            right_path.write_bytes(original)
+            ui = Studio(tk.Tk(), left_path)
+            self.addCleanup(ui.close)
+            left, right = ui.panels
+            with patch("flight_panel.filedialog.askopenfilename", return_value=str(right_path)):
+                right.load()
+            ui.toggle()
+            left_flight = left.flight
+            ticks = left_flight.info["ticks"]
+            tools = next(child for child in right.winfo_children() if isinstance(child, ttk.Frame))
+            button = next(child for child in tools.winfo_children() if child["text"] == "Edit course")
+            button.invoke()
+            editor, = ui.editors
+            self.assertFalse(ui.running)
+            self.assertEqual(editor.path, right_path)
+            editor.apply({**editor.scene, "wind": [0, 3, 0]})
+            with patch("scene_editor.filedialog.asksaveasfilename", return_value=str(right_path)):
+                self.assertTrue(editor.save())
+            editor.close()
+            self.assertEqual(json.loads(right_path.read_text())["wind"], [0, 3, 0])
+            right.reset()
+            self.assertEqual(right.flight.info["wind"], [0, 3, 0])
+            self.assertEqual(left_path.read_bytes(), original)
+            self.assertIs(left.flight, left_flight)
+            self.assertEqual(left.flight.info["ticks"], ticks)

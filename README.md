@@ -18,7 +18,8 @@ python python/studio.py
 
 Press **Run** to compare the gate cruise and altitude PID on separate simulator
 processes. Pause, step one action, change playback speed, or reset both runs.
-Each panel can load its own course and controller. **Inspect** snapshots the
+Each panel can load its own course and controller. **Edit course** pauses playback
+and opens that panel's current course file. **Inspect** snapshots the
 current trace for plotting and scrubbing; **Export CSV** saves it. Studio and
 the course editor need Tk and a desktop; training and video capture do not.
 

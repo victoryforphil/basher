@@ -26,20 +26,19 @@ class Studio:
         ttk.Label(bar, text=" Speed × ").pack(side="left")
         ttk.Combobox(bar, state="readonly", values=("0.25", "1", "2", "4"), width=5,
                      textvariable=self.speed).pack(side="left")
-        ttk.Button(bar, text="Edit left course", command=self.edit).pack(side="right")
         runs = ttk.Frame(root)
         runs.pack()
         self.panels = []
         for policy in ("Gate cruise", "Altitude PID"):
-            panel = FlightPanel(runs, scene, policy)
+            panel = FlightPanel(runs, scene, policy, self.edit)
             panel.pack(side="left", padx=4, pady=4)
             self.panels.append(panel)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
-    def edit(self):
+    def edit(self, path):
         self.pause()
         window = tk.Toplevel(self.root)
-        editor = SceneEditor(window, self.panels[0].path)
+        editor = SceneEditor(window, path)
         self.editors.append(editor)
 
         def forget(event):

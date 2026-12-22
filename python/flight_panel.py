@@ -8,7 +8,7 @@ from trace_inspector import TraceInspector
 
 
 class FlightPanel(ttk.LabelFrame):
-    def __init__(self, parent, scene, policy):
+    def __init__(self, parent, scene, policy, edit_course):
         super().__init__(parent, text=policy, padding=8)
         self.path = Path(scene)
         self.flight = FlightSession(scene, policy)
@@ -22,7 +22,8 @@ class FlightPanel(ttk.LabelFrame):
         select.bind("<<ComboboxSelected>>", lambda _: self.reset())
         tools = ttk.Frame(self)
         tools.pack(pady=6)
-        for name, fn in (("Course…", self.load), ("Inspect", self.inspect), ("Export CSV", self.save)):
+        for name, fn in (("Course…", self.load), ("Edit course", lambda: edit_course(self.path)),
+                         ("Inspect", self.inspect), ("Export CSV", self.save)):
             ttk.Button(tools, text=name, command=fn).pack(side="left")
         self.refresh()
 
