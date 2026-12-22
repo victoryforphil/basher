@@ -22,4 +22,5 @@ status: active
 - [x] Let arbitrary Gym policies use the same `RecordFlight` wrapper as the studio; check partial final steps and vision observations.
 - [x] Fit the editor viewport to the spawn, goal and all obstacle bounds. A desktop test opens a course spanning x = 100…164 m, checks that markers and walls are visible, drags a new wall to the expected world coordinates, then erases it through the canvas.
 - [x] Fixed the viewport regression reported by CI: with a 24 px desktop font, the fitted spawn label extended 29 px past the canvas edge. Keep labels inside using their rendered bounds; the desktop regression still checks the original marker and wall coordinates.
-- [ ] The editor's Save As handler changes its current path before writing and writes directly over the destination. Exercise a failed save; preserve the previous file and path and surface the error in the editor.
+- [x] Save As stages validated JSON next to the destination and replaces it only after writing succeeds. Injected a partial write and disk-full error through the editor: previous bytes and path survived, no draft remained, and retry loaded the expected JSON.
+- [ ] Closing the editor currently discards unsaved edits with no prompt. Track changes relative to the last successful save (including undo back to clean), and test cancel, discard, and save-on-close.

@@ -3,10 +3,40 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class SceneEditorTest(unittest.TestCase):
+    def test_save_as_preserves_destination_and_retries_after_write_failure(self):
+        import tkinter as tk
+        from scene_editor import SceneEditor
+
+        scene = {"spawn": [0, 0, 1], "goal": [2, 0, 1]}
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / "original.json"
+            target = Path(folder) / "saved.json"
+            source.write_text(json.dumps(scene))
+            target.write_text("existing course\n")
+            root = tk.Tk()
+            self.addCleanup(root.destroy)
+            editor = SceneEditor(root, source)
+
+            def partial_write(path, *_args, **_kwargs):
+                path.write_bytes(b"{")
+                raise OSError("disk full")
+
+            with patch("scene_editor.filedialog.asksaveasfilename", return_value=str(target)):
+                with patch.object(Path, "write_text", partial_write), patch("scene_editor.messagebox.showerror") as error:
+                    editor.save()
+                self.assertIn("disk full", error.call_args.args[1])
+                self.assertEqual(editor.path, source)
+                self.assertEqual(target.read_bytes(), b"existing course\n")
+                self.assertEqual(set(Path(folder).iterdir()), {source, target})
+                editor.save()
+            self.assertEqual(editor.path, target)
+            self.assertEqual(json.loads(target.read_text()), scene)
+
     def test_fit_translated_course_and_edit_at_drawn_coordinates(self):
         import tkinter as tk
         from tkinter import font

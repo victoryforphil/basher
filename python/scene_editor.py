@@ -3,12 +3,27 @@ import argparse
 from copy import deepcopy
 import json
 import math
+import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from basher_client import BasherClient
 from course_view import CourseView
 from scene_settings import SceneSettings
+
+
+def write_course(path, scene):
+    target = path.resolve()
+    if target.exists() and (not target.is_file() or not os.access(target, os.W_OK)):
+        raise PermissionError(f"Not a writable file: {target}")
+    # Stage on the same filesystem so replacement is a single rename.
+    with TemporaryDirectory(dir=target.parent, prefix=".basher-save-") as folder:
+        draft = Path(folder) / "course.json"
+        draft.write_text(json.dumps(scene, indent=2) + "\n", encoding="utf-8")
+        if target.exists():
+            draft.chmod(target.stat().st_mode & 0o777)
+        draft.replace(target)
 
 
 class SceneEditor:
@@ -126,16 +141,18 @@ class SceneEditor:
             c.move(label, dx, dy)
 
     def save(self):
-        try:
-            self.validate(self.scene)
-        except (OSError, ValueError) as error:
-            messagebox.showerror("Cannot save course", str(error))
-            return
         filename = filedialog.asksaveasfilename(initialdir=self.path.parent, initialfile=self.path.name,
                                                 defaultextension=".json")
-        if filename:
-            self.path = Path(filename)
-            self.path.write_text(json.dumps(self.scene, indent=2) + "\n")
+        if not filename:
+            return
+        path = Path(filename)
+        try:
+            self.validate(self.scene)
+            write_course(path, self.scene)
+        except (OSError, ValueError, RuntimeError) as error:
+            messagebox.showerror("Cannot save course", f"{path}\n{error}", parent=self.canvas)
+            return
+        self.path = path
 
 
 if __name__ == "__main__":
