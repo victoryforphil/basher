@@ -67,8 +67,7 @@ fn drop_terminates_on_obstacle_before_ground() {
     assert!(sim.state().position.z > 3.0);
 }
 
-#[test]
-fn swept_body_stops_at_thin_wall_but_clears_rounded_corner() {
+fn thin_wall_course() -> Scene {
     let mut scene = course();
     scene.airframe.mass_kg = 0.1;
     scene.airframe.drag.x = 0.6;
@@ -76,6 +75,12 @@ fn swept_body_stops_at_thin_wall_but_clears_rounded_corner() {
     scene.obstacles.truncate(1);
     scene.obstacles[0].min = glam::vec3(0.17, -1.0, 0.0);
     scene.obstacles[0].max = glam::vec3(0.18, 1.0, 2.0);
+    scene
+}
+
+#[test]
+fn swept_body_stops_at_thin_wall_but_clears_rounded_corner() {
+    let mut scene = thin_wall_course();
     let hover = [scene.airframe.hover_fraction(); 4];
     let mut hit = Sim::new(scene.clone(), 8).unwrap();
     hit.step(hover, 1).unwrap();
@@ -88,4 +93,30 @@ fn swept_body_stops_at_thin_wall_but_clears_rounded_corner() {
     miss.step(hover, 1).unwrap();
     assert_eq!(miss.outcome(), None);
     assert!(miss.state().position.x > 0.33);
+}
+
+#[test]
+fn first_crossing_sets_terminal_position_outcome_and_reward() {
+    let scene = thin_wall_course();
+    let hover = [scene.airframe.hover_fraction(); 4];
+    let mut clear = scene.clone();
+    clear.obstacles.clear();
+    let mut free_flight = Sim::new(clear, 8).unwrap();
+    free_flight.step(hover, 1).unwrap();
+    assert!(free_flight.state().position.x > 0.04);
+
+    // Wall contact is at x=0.02; the goal's near boundary is 0.35 m before its center.
+    for (goal_x, outcome, stop_x, expected_reward) in [
+        (0.36, Outcome::Goal, 0.01, 10.01),
+        (0.39, Outcome::Collision, 0.02, -9.98),
+    ] {
+        let mut course = scene.clone();
+        course.goal = glam::vec3(goal_x, 0.0, 1.0);
+        let mut sim = Sim::new(course, 8).unwrap();
+        let reward = sim.step(hover, 8).unwrap();
+        assert_eq!(sim.ticks(), 1);
+        assert_eq!(sim.outcome(), Some(outcome));
+        assert!(sim.state().position.distance(glam::vec3(stop_x, 0.0, 1.0)) < 1e-5);
+        assert!((reward - expected_reward).abs() < 1e-5);
+    }
 }
