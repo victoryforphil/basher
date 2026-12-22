@@ -51,6 +51,7 @@ class SceneEditor:
         self.canvas = tk.Canvas(root, width=720, height=480, bg="#f7f8f7", highlightthickness=0)
         self.canvas.pack()
         self.canvas.bind("<ButtonPress-1>", self.press)
+        self.canvas.bind("<B1-Motion>", self.preview_wall)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.caption = ttk.Label(root, padding=8)
         self.caption.pack(anchor="w")
@@ -62,13 +63,31 @@ class SceneEditor:
         self.draw()
 
     def press(self, event):
-        self.start = self.view.world(event.x, event.y)
+        self.start = self.snapped(event)
+
+    def snapped(self, event):
+        x, y = self.view.world(event.x, event.y)
+        return round(x, 1), round(y, 1)
+
+    def preview_wall(self, event):
+        self.canvas.delete("wall_preview")
+        if self.mode.get() != "wall" or self.start is None:
+            return
+        x, y = self.snapped(event)
+        x0, y0 = self.start
+        if x != x0 and y != y0:
+            self.canvas.create_rectangle(*self.view.pixel(x0, y0), *self.view.pixel(x, y),
+                                         outline="#825638", dash=(5, 3), width=2, tags="wall_preview")
 
     def release(self, event):
+        self.canvas.delete("wall_preview")
+        start, self.start = self.start, None
+        if start is None:
+            return
         previous = deepcopy(self.scene)
-        x, y = self.view.world(event.x, event.y)
         mode = self.mode.get()
         if mode == "erase":
+            x, y = self.view.world(event.x, event.y)
             boxes = self.scene.get("obstacles", [])
             for box in reversed(boxes):
                 low, high = box["min"], box["max"]
@@ -76,7 +95,7 @@ class SceneEditor:
                     boxes.remove(box)
                     break
         else:
-            x, y = round(x, 1), round(y, 1)
+            x, y = self.snapped(event)
             try:
                 height = self.height.get()
                 if not 0.25 <= height <= 50:
@@ -85,7 +104,7 @@ class SceneEditor:
                 messagebox.showerror("Height", "Enter a height between 0.25 and 50 m.")
                 return
             if mode == "wall":
-                x0, y0 = (round(value, 1) for value in self.start)
+                x0, y0 = start
                 if x != x0 and y != y0:
                     boxes = self.scene.setdefault("obstacles", [])
                     boxes.append({"min": [min(x, x0), min(y, y0), 0],

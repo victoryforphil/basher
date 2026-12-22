@@ -160,7 +160,8 @@ with TransformObservation(recorded, itemgetter("rgb"), recorded.observation_spac
 ## Edit a course
 
 `python python/scene_editor.py scenes/course.json` opens a top-down editor
-(requires Tk and a desktop). Drag rectangles to add walls; click to place the
+(requires Tk and a desktop). Drag to preview a wall's footprint, snapped to
+0.1 m, and release to place it. Click to place the
 spawn or goal at the selected height. The spawn arrow shows the quad's nose
 direction in plan view (+X right, +Y up); a vertical nose has no heading arrow.
 The view fits the markers and walls on

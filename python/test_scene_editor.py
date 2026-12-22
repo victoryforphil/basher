@@ -8,6 +8,34 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class SceneEditorTest(unittest.TestCase):
+    def test_wall_drag_previews_snapped_bounds_without_committing(self):
+        import tkinter as tk
+        from scene_editor import SceneEditor
+
+        scene = {"spawn": [0, 0, 1], "goal": [2, 0, 1]}
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "course.json"
+            path.write_text(json.dumps(scene))
+            root = tk.Tk()
+            self.addCleanup(root.destroy)
+            editor = SceneEditor(root, path)
+            root.update()
+            canvas = editor.canvas
+            canvas.event_generate("<ButtonPress-1>", x=391, y=271)
+            canvas.event_generate("<B1-Motion>", x=300, y=271)
+            self.assertFalse(canvas.find_withtag("wall_preview"))  # Zero height.
+            canvas.event_generate("<B1-Motion>", x=299, y=178)
+            preview = canvas.coords("wall_preview")
+            self.assertEqual(preview, [300, 177, 390, 270])
+            self.assertEqual(editor.scene, scene)
+            self.assertFalse(editor.history)
+            canvas.event_generate("<ButtonRelease-1>", x=299, y=178)
+            self.assertFalse(canvas.find_withtag("wall_preview"))
+            wall, = [i for i in canvas.find_all() if canvas.type(i) == "rectangle"]
+            self.assertEqual(canvas.coords(wall), preview)
+            editor.undo()
+            self.assertEqual(editor.scene, scene)
+
     def test_spawn_heading_tracks_model_edits_and_undo(self):
         import tkinter as tk
         from scene_editor import SceneEditor
