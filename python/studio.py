@@ -1,8 +1,9 @@
 """Watch two independent Basher episodes on the same simulation clock."""
 import argparse
+import json
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from basher_env import ROOT
 from flight_panel import FlightPanel
@@ -37,8 +38,14 @@ class Studio:
 
     def edit(self, path):
         self.pause()
+        try:
+            scene = json.loads(path.read_text())
+            SceneEditor.validate(scene)
+        except (OSError, ValueError, RuntimeError) as error:
+            messagebox.showerror("Cannot open course", f"{path}\n{error}", parent=self.root)
+            return
         window = tk.Toplevel(self.root)
-        editor = SceneEditor(window, path)
+        editor = SceneEditor(window, path, scene=scene)
         self.editors.append(editor)
 
         def forget(event):

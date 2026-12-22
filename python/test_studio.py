@@ -8,6 +8,44 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class StudioTest(unittest.TestCase):
+    def test_edit_unreadable_course_keeps_the_paused_flight(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from basher_env import ROOT
+        from studio import Studio
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "course.json"
+            original = (ROOT / "scenes/course.json").read_bytes()
+            path.write_bytes(original)
+            root = tk.Tk()
+            ui = Studio(root, path)
+            self.addCleanup(ui.close)
+            panel = ui.panels[0]
+            tools = next(child for child in panel.winfo_children() if isinstance(child, ttk.Frame))
+            edit = next(child for child in tools.winfo_children() if child["text"] == "Edit course")
+            flight = panel.flight
+            path.unlink()
+            for damaged in (None, "{", "{}"):
+                with self.subTest(damaged=damaged), patch("studio.messagebox.showerror") as error:
+                    if damaged is not None:
+                        path.write_text(damaged)
+                    ui.toggle()
+                    ticks = flight.info["ticks"]
+                    edit.invoke()
+                    error.assert_called_once()
+                    self.assertIn(str(path), error.call_args.args[1])
+                    self.assertFalse(ui.running)
+                    self.assertIsNone(ui.timer)
+                    self.assertFalse(ui.editors)
+                    self.assertFalse(any(isinstance(w, tk.Toplevel) for w in root.winfo_children()))
+                    ui.single()
+                    self.assertEqual(flight.info["ticks"], ticks + 8)
+            path.write_bytes(original)
+            edit.invoke()
+            editor, = ui.editors
+            self.assertEqual(editor.scene, json.loads(original))
+
     def test_failed_csv_export_preserves_previous_trace_and_live_run(self):
         import tkinter as tk
         from tkinter import ttk

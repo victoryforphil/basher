@@ -18,9 +18,9 @@ def write_course(path, scene):
 
 
 class SceneEditor:
-    def __init__(self, root, path):
+    def __init__(self, root, path, *, scene=None):
         self.root = root
-        self.scene = json.loads(path.read_text())
+        self.scene = json.loads(path.read_text()) if scene is None else scene
         self.saved_scene = deepcopy(self.scene)
         self.path = path
         self.history = []
