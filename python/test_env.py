@@ -151,6 +151,26 @@ class FlightLoopTest(unittest.TestCase):
                     expected = base + rng.uniform(-jitter, jitter, 3)
                     np.testing.assert_allclose(sample["wind"], expected)
 
+    def test_rejected_scene_keeps_active_flight_and_next_wind(self):
+        with BasherEnv(wind_jitter=0.5) as env, BasherEnv(wind_jitter=0.5) as control:
+            for rejected_seed in (None, 71):
+                with self.subTest(seed=rejected_seed):
+                    _, info = env.reset(seed=19)
+                    control.reset(seed=19)
+                    hover = [info["hover_fraction"]] * 4
+                    env.step(hover)
+                    control.step(hover)
+                    with self.assertRaisesRegex(ValueError, "spawn"):
+                        env.reset(seed=rejected_seed, options={"spawn": [3.1, -2, 1], "goal": [9, 0, 1]})
+                    state, *step_info = env.step(hover)
+                    expected, *expected_info = control.step(hover)
+                    np.testing.assert_array_equal(state, expected)
+                    self.assertEqual(step_info, expected_info)
+                    self.assertEqual(env.np_random_seed, control.np_random_seed)
+                    _, retry = env.reset()
+                    _, uninterrupted = control.reset()
+                    self.assertEqual(retry["wind"], uninterrupted["wind"])
+
     def test_seeded_wind_and_camera_mount(self):
         with BasherEnv(wind_jitter=1.5, vision=True) as env:
             level, info = env.reset(seed=7)

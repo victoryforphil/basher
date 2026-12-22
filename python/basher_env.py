@@ -65,11 +65,22 @@ class BasherEnv(gym.Env):
     def reset(self, *, seed=None, options=None):
         scene = {**self.scene, **(options or {})}
         wind = _wind_vector(scene.get("wind", [0, 0, 0]))
-        super().reset(seed=seed)
-        if self.wind_jitter:
-            wind += self.np_random.uniform(-self.wind_jitter, self.wind_jitter, 3)
-        scene["wind"] = wind.tolist()
-        reply = self.client.request("reset", scene=scene, limit=self.limit)
+        # Gym may replace the generator on reseed or advance the existing one for jitter.
+        previous_rng, previous_seed = self._np_random, self._np_random_seed
+        previous_state = None
+        if self.wind_jitter and seed is None and previous_rng is not None:
+            previous_state = previous_rng.bit_generator.state
+        try:
+            super().reset(seed=seed)
+            if self.wind_jitter:
+                wind += self.np_random.uniform(-self.wind_jitter, self.wind_jitter, 3)
+            scene["wind"] = wind.tolist()
+            reply = self.client.request("reset", scene=scene, limit=self.limit)
+        except Exception:
+            self._np_random, self._np_random_seed = previous_rng, previous_seed
+            if previous_state is not None:
+                previous_rng.bit_generator.state = previous_state
+            raise
         self.goal = list(scene["goal"])
         return self._observe(reply["state"]), {"ticks": 0, "dt": reply["dt"],
                 "hover_fraction": reply["hover_fraction"], "wind": reply["wind"]}

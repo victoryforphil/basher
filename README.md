@@ -115,6 +115,7 @@ with BasherEnv(vision=True, repeat=8, limit=7200) as env:
   Override scene fields via `options`; the base simulation uses no randomness.
   `BasherEnv(wind_jitter=1.0)` adds an independent uniform ±1 m/s offset per
   world axis on reset. `reset(seed=...)` reproduces the wind, reported in `info`.
+  If the simulator rejects a scene, the current flight and its seeded wind sequence are preserved.
   Each environment has its own child process and can be used by a vectorized trainer.
 
 For a repeatable crosswind disturbance, use
