@@ -28,13 +28,15 @@ def write_course(path, scene):
 
 class SceneEditor:
     def __init__(self, root, path):
+        self.root = root
         self.scene = json.loads(path.read_text())
+        self.saved_scene = deepcopy(self.scene)
         self.path = path
         self.history = []
         self.mode = tk.StringVar(value="wall")
         self.height = tk.DoubleVar(value=2)
         self.start = None
-        root.title("Basher · Course editor")
+        root.protocol("WM_DELETE_WINDOW", self.close)
         toolbar = ttk.Frame(root, padding=8)
         toolbar.pack(fill="x")
         for mode in ("wall", "spawn", "goal", "erase"):
@@ -66,8 +68,8 @@ class SceneEditor:
         previous = deepcopy(self.scene)
         x, y = self.view.world(event.x, event.y)
         mode = self.mode.get()
-        boxes = self.scene.setdefault("obstacles", [])
         if mode == "erase":
+            boxes = self.scene.get("obstacles", [])
             for box in reversed(boxes):
                 low, high = box["min"], box["max"]
                 if low[0] <= x <= high[0] and low[1] <= y <= high[1]:
@@ -85,6 +87,7 @@ class SceneEditor:
             if mode == "wall":
                 x0, y0 = (round(value, 1) for value in self.start)
                 if x != x0 and y != y0:
+                    boxes = self.scene.setdefault("obstacles", [])
                     boxes.append({"min": [min(x, x0), min(y, y0), 0],
                                   "max": [max(x, x0), max(y, y0), height]})
             else:
@@ -114,6 +117,7 @@ class SceneEditor:
         self.draw()
 
     def draw(self):
+        self.update_title()
         c = self.canvas
         c.delete("all")
         view = self.view
@@ -140,19 +144,39 @@ class SceneEditor:
             dy = max(0, -top) + min(0, view.height - bottom)
             c.move(label, dx, dy)
 
+    def update_title(self):
+        marker = " *" if self.scene != self.saved_scene else ""
+        self.root.title(f"Basher · Course editor · {self.path.name}{marker}")
+
+    def confirm_close(self):
+        if self.scene == self.saved_scene:
+            return True
+        choice = messagebox.askyesnocancel("Unsaved course", f"Save changes to {self.path.name} before closing?",
+                                          parent=self.root)
+        if choice is None:
+            return False
+        return not choice or self.save()
+
+    def close(self):
+        if self.confirm_close():
+            self.root.destroy()
+
     def save(self):
         filename = filedialog.asksaveasfilename(initialdir=self.path.parent, initialfile=self.path.name,
-                                                defaultextension=".json")
+                                                defaultextension=".json", parent=self.root)
         if not filename:
-            return
+            return False
         path = Path(filename)
         try:
             self.validate(self.scene)
             write_course(path, self.scene)
         except (OSError, ValueError, RuntimeError) as error:
             messagebox.showerror("Cannot save course", f"{path}\n{error}", parent=self.canvas)
-            return
+            return False
         self.path = path
+        self.saved_scene = deepcopy(self.scene)
+        self.update_title()
+        return True
 
 
 if __name__ == "__main__":

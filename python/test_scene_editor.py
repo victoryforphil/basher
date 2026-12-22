@@ -8,6 +8,47 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class SceneEditorTest(unittest.TestCase):
+    def test_dirty_close_and_undo_to_last_save(self):
+        import tkinter as tk
+        from scene_editor import SceneEditor
+
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "course.json"
+            scene = {"spawn": [0, 0, 1], "goal": [2, 0, 1]}
+            path.write_text(json.dumps(scene))
+            window = tk.Toplevel(root)
+            editor = SceneEditor(window, path)
+            close = window.protocol("WM_DELETE_WINDOW")
+            editor.apply({**scene, "wind": [1, 0, 0]})
+            self.assertTrue(window.title().endswith("*"))
+            with patch("scene_editor.messagebox.askyesnocancel", return_value=None):
+                window.tk.call(close)
+            self.assertTrue(window.winfo_exists())
+
+            with patch("scene_editor.messagebox.askyesnocancel", return_value=True):
+                with patch("scene_editor.filedialog.asksaveasfilename", return_value=""):
+                    window.tk.call(close)
+                self.assertTrue(window.winfo_exists())
+                with patch("scene_editor.filedialog.asksaveasfilename", return_value=str(path)):
+                    window.tk.call(close)
+            self.assertFalse(window.winfo_exists())
+            self.assertEqual(json.loads(path.read_text())["wind"], [1, 0, 0])
+
+            window = tk.Toplevel(root)
+            editor = SceneEditor(window, path)
+            editor.apply(scene)
+            with patch("scene_editor.filedialog.asksaveasfilename", return_value=str(path)):
+                self.assertTrue(editor.save())
+            editor.apply({**scene, "wind": [2, 0, 0]})
+            editor.undo()
+            self.assertFalse(window.title().endswith("*"))
+            with patch("scene_editor.messagebox.askyesnocancel") as prompt:
+                editor.close()
+                prompt.assert_not_called()
+            self.assertFalse(window.winfo_exists())
+
     def test_save_as_preserves_destination_and_retries_after_write_failure(self):
         import tkinter as tk
         from scene_editor import SceneEditor

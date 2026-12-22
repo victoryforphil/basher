@@ -14,6 +14,7 @@ class Studio:
         self.root = root
         self.running = False
         self.timer = None
+        self.editors = []
         root.title("Basher · Flight studio")
         bar = ttk.Frame(root, padding=8)
         bar.pack(fill="x")
@@ -37,7 +38,14 @@ class Studio:
 
     def edit(self):
         self.pause()
-        SceneEditor(tk.Toplevel(self.root), self.panels[0].path)
+        window = tk.Toplevel(self.root)
+        editor = SceneEditor(window, self.panels[0].path)
+        self.editors.append(editor)
+
+        def forget(event):
+            if event.widget is window:
+                self.editors.remove(editor)
+        window.bind("<Destroy>", forget)
 
     def pause(self):
         self.running = False
@@ -81,6 +89,8 @@ class Studio:
 
     def close(self):
         self.pause()
+        if not all(editor.confirm_close() for editor in list(self.editors)):
+            return
         for panel in self.panels:
             panel.flight.env.close()
         self.root.destroy()
