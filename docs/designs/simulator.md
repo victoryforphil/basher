@@ -17,6 +17,9 @@ rate and the time spent computing an action must not change the trajectory.
   between actions. The dynamics integrator knows nothing about rewards or goals.
 - `src/world/`: spawn, goal, wind and axis-aligned solid boxes. Episode setup
   checks bounds and clearance. The editor writes this same model.
+  An optional `gust` adds `amplitude * sin(2πt / period_s)` to base wind
+  (including Gym reset jitter). Drag samples this wind at the start of each
+  physics tick. The period must exceed two ticks; amplitude is in world m/s.
 - `src/episode/`: owns one scene, vehicle state, motor bank and integer clock.
   Finds the earliest contact or goal crossing on each tick, with contact winning
   a tie. A timeout only applies if neither event was reached.

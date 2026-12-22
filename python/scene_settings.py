@@ -8,6 +8,8 @@ from tkinter import messagebox, ttk
 class SceneSettings:
     fields = (
         ("wind", "", "Wind XYZ (m/s)"),
+        ("gust", "amplitude", "Gust peak XYZ (m/s)"),
+        ("gust", "period_s", "Gust period (s)"),
         ("airframe", "mass_kg", "Mass (kg)"),
         ("airframe", "motor_thrust_n", "Peak thrust per rotor (N)"),
         ("airframe", "rotor_lag_s", "Rotor time constant (s)"),
@@ -25,7 +27,7 @@ class SceneSettings:
         self.entries = []
         for row, (group, key, label) in enumerate(self.fields):
             ttk.Label(self.window, text=label, padding=5).grid(row=row, column=0, sticky="w")
-            value = scene.get(group, {}).get(key) if key else scene.get(group)
+            value = (scene.get(group) or {}).get(key) if key else scene.get(group)
             entry = ttk.Entry(self.window)
             if value is not None:
                 entry.insert(0, json.dumps(value))
@@ -39,12 +41,16 @@ class SceneSettings:
         scene = deepcopy(self.scene)
         try:
             for (group, key, _), entry in zip(self.fields, self.entries):
-                obj = scene.setdefault(group, {}) if key else scene
+                if key and scene.get(group) is None:
+                    scene[group] = {}
+                obj = scene[group] if key else scene
                 name = key or group
                 if entry.get().strip():
                     obj[name] = json.loads(entry.get())
                 else:
                     obj.pop(name, None)
+                    if key and not obj:
+                        del scene[group]
             self.apply(scene)
         except (ValueError, OSError) as error:
             messagebox.showerror("Invalid settings", str(error), parent=self.window)

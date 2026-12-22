@@ -1,4 +1,4 @@
-use super::Obstacle;
+use super::{Gust, Obstacle};
 use glam::Vec3;
 use serde::Deserialize;
 const RADIUS: f32 = 0.15;
@@ -14,11 +14,19 @@ pub struct Scene {
     pub goal: Vec3,
     #[serde(default)]
     pub wind: Vec3,
+    pub gust: Option<Gust>,
     #[serde(default)]
     pub obstacles: Vec<Obstacle>,
 }
 
 impl Scene {
+    pub fn wind_at(&self, time_s: f64) -> Vec3 {
+        match &self.gust {
+            Some(gust) => self.wind + gust.velocity(time_s),
+            None => self.wind,
+        }
+    }
+
     pub(crate) fn contact(&self, p: Vec3) -> bool {
         p.z <= RADIUS
             || self
@@ -39,6 +47,9 @@ impl Scene {
     pub(crate) fn validate(&self) -> Result<(), &'static str> {
         self.airframe.validate()?;
         self.camera.validate()?;
+        if let Some(gust) = &self.gust {
+            gust.validate()?;
+        }
         if !self.spawn.is_finite() || !self.goal.is_finite() || !self.wind.is_finite() {
             return Err("scene coordinates must be finite");
         }

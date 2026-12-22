@@ -88,6 +88,13 @@ with BasherEnv(vision=True, repeat=8, limit=7200) as env:
   world axis on reset. `reset(seed=...)` reproduces the wind, reported in `info`.
   Each environment has its own child process and can be used by a vectorized trainer.
 
+For a repeatable crosswind disturbance, use
+`env.reset(options={"gust": {"amplitude": [0, 4, 0], "period_s": 2}})`.
+This adds a sinusoidal world-Y wind to the episode's base wind: +4 m/s at
+0.5 s and −4 m/s at 1.5 s. The phase restarts at reset and follows physics
+time, including during accelerated playback. In the course editor, set both
+gust fields under **Model…**, or clear both to disable it.
+
 ### Give a policy only the camera image
 
 Put `RecordFlight` **inside** Gymnasium's `TransformObservation`. The recorder

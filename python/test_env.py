@@ -13,6 +13,29 @@ from record_flight import RecordFlight
 
 
 class FlightLoopTest(unittest.TestCase):
+    def test_gust_restarts_at_reset_and_is_independent_of_action_repeat(self):
+        def rollout(env, gust):
+            _, info = env.reset(options={"wind": [1, 0, 0], "gust": gust})
+            states = []
+            for _ in range(4):
+                for _ in range(24 // env.repeat):
+                    obs, *_ = env.step([info["hover_fraction"]] * 4)
+                states.append(obs)
+            return np.stack(states)
+
+        gust = {"amplitude": [0, 4, 0], "period_s": 0.4}
+        with BasherEnv(repeat=8) as grouped, BasherEnv(repeat=1) as single:
+            sampled = rollout(grouped, gust)
+            np.testing.assert_array_equal(sampled, rollout(single, gust))
+            np.testing.assert_array_equal(sampled, rollout(grouped, gust))
+            lateral_velocity = sampled[:, 4]
+            self.assertGreater(lateral_velocity[1], lateral_velocity[0])  # Positive half-cycle
+            self.assertLess(lateral_velocity[3], lateral_velocity[2])     # Negative half-cycle
+            calm = rollout(grouped, None)
+            np.testing.assert_array_equal(calm, rollout(grouped, {**gust, "amplitude": [0, 0, 0]}))
+            with self.assertRaisesRegex(ValueError, "gust period"):
+                grouped.reset(options={"gust": {**gust, "period_s": 0}})
+
     def test_image_only_observation_keeps_ground_truth_in_recorder(self):
         recorded = RecordFlight(BasherEnv(vision=True, size=(64, 40), limit=8))
         space = recorded.observation_space["rgb"]

@@ -55,7 +55,8 @@ impl Sim {
                 &mut self.state,
                 &self.scene.airframe,
                 thrust,
-                self.scene.wind,
+                self.scene
+                    .wind_at(f64::from(self.ticks) * f64::from(crate::DT)),
             );
             self.ticks += 1;
             self.outcome = self.check_outcome(start);
