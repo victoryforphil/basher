@@ -18,8 +18,13 @@ class TraceInspector:
             f"path {summary['path_m']:.2f} m    goal error {summary['goal_error_m']:.2f} m    "
             f"return {summary['return']:.2f}")).pack()
         self.field = tk.StringVar(value="z")
+        self.channels = {key: (key,) for key in trace.fields[2:-1]}
+        for axis in "xyz":
+            wind, velocity = f"wind_{axis}", f"v{axis}"
+            if wind in trace.fields:
+                self.channels[f"{wind} + {velocity} (m/s)"] = (wind, velocity)
         box = ttk.Combobox(window, textvariable=self.field, state="readonly",
-                           values=trace.fields[2:-1])
+                           values=tuple(self.channels))
         box.pack()
         box.bind("<<ComboboxSelected>>", lambda _: self.plot())
         self.canvas = tk.Canvas(window, width=600, height=170, bg="#18212b")
@@ -36,16 +41,19 @@ class TraceInspector:
 
     def plot(self):
         self.canvas.delete("all")
-        key = self.field.get()
-        values = [r[key] for r in self.trace.rows]
-        low, high = min(values), max(values)
-        points = []
-        for row, value in zip(self.trace.rows, values):
-            y = 85 if high == low else 145 - 120 * (value-low)/(high-low)
-            points.extend((self.x(row), y))
-        if len(points) >= 4:
-            self.canvas.create_line(*points, fill="#73d9b3", width=2)
-        self.canvas.create_text(8, 8, anchor="nw", text=f"{key}   {low:.3f} … {high:.3f}", fill="white")
+        keys = self.channels[self.field.get()]
+        rows = self.trace.rows
+        low = min(row[key] for row in rows for key in keys)
+        high = max(row[key] for row in rows for key in keys)
+        for index, (key, color) in enumerate(zip(keys, ("#73d9b3", "#8ab9ff"))):
+            points = []
+            for row in rows:
+                y = 85 if high == low else 145 - 120 * (row[key]-low)/(high-low)
+                points.extend((self.x(row), y))
+            if len(points) >= 4:
+                self.canvas.create_line(*points, fill=color, width=2)
+            self.canvas.create_text(8 + 85 * index, 8, anchor="nw", text=key, fill=color)
+        self.canvas.create_text(592, 8, anchor="ne", text=f"{low:.3f} … {high:.3f}", fill="white")
         self.cursor()
 
     def cursor(self):
@@ -53,7 +61,9 @@ class TraceInspector:
         x = self.x(row)
         self.canvas.delete("cursor")
         self.canvas.create_line(x, 20, x, 155, fill="#eabe62", tags="cursor")
-        self.value.configure(text=f"t = {row['time_s']:.3f} s     {self.field.get()} = {row[self.field.get()]:.4f}")
+        keys = self.channels[self.field.get()]
+        readings = "     ".join(f"{key} = {row[key]:.4f}" for key in keys)
+        self.value.configure(text=f"t = {row['time_s']:.3f} s     {readings}")
 
 
 if __name__ == "__main__":

@@ -100,6 +100,10 @@ same samples as `wind_x`, `wind_y`, and `wind_z`. With action repeats, a CSV row
 records the last tick's wind, not the average over the action. Older CSVs open
 with their original channels.
 
+In the inspector's channel selector, choose **wind_y + vy (m/s)** to compare
+lateral wind and vehicle velocity on one scale. Scrub to read both at the same
+simulation time. The same comparison is available for X and Z in wind traces.
+
 ### Give a policy only the camera image
 
 Put `RecordFlight` **inside** Gymnasium's `TransformObservation`. The recorder

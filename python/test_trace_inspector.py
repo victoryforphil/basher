@@ -1,0 +1,45 @@
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+
+@unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
+class TraceInspectorTest(unittest.TestCase):
+    def test_overlay_uses_shared_scale_and_scrubs_the_saved_gust_trace(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from basher_env import BasherEnv
+        from flight_trace import FlightTrace
+        from record_flight import RecordFlight
+        from trace_inspector import TraceInspector
+
+        with TemporaryDirectory() as tmp, RecordFlight(BasherEnv(repeat=8, limit=10)) as env:
+            _, info = env.reset(options={"gust": {"amplitude": [0, 4, 0], "period_s": 0.4}})
+            for _ in range(2):
+                env.step([info["hover_fraction"]] * 4)
+            path = Path(tmp) / "gust.csv"
+            env.trace.save(path)
+            trace = FlightTrace.load(path)
+
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        view = TraceInspector(root, trace)
+        root.update()
+        box = next(child for child in root.winfo_children() if isinstance(child, ttk.Combobox))
+        box.current(box["values"].index("wind_y + vy (m/s)"))
+        box.event_generate("<<ComboboxSelected>>")
+        view.index.set(1)
+        root.update()
+        row = trace.rows[1]
+        for key in ("wind_y", "vy"):
+            self.assertIn(f"{key} = {row[key]:.4f}", view.value.cget("text"))
+        lines = [view.canvas.coords(item) for item in view.canvas.find_all()
+                 if view.canvas.type(item) == "line" and "cursor" not in view.canvas.gettags(item)]
+        wind, velocity = lines
+        self.assertEqual(wind[::2], velocity[::2])
+        self.assertAlmostEqual((wind[2] - wind[0]) / (wind[4] - wind[0]), 8 / 10)
+        # Both start at zero; equal units must map to equal pixel distances.
+        self.assertEqual(wind[1], velocity[1])
+        self.assertAlmostEqual((velocity[1] - velocity[3]) / (wind[1] - wind[3]),
+                               row["vy"] / row["wind_y"])
