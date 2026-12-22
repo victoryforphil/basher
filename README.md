@@ -133,6 +133,30 @@ In the inspector's channel selector, choose **wind_y + vy (m/s)** to compare
 lateral wind and vehicle velocity on one scale. Scrub to read both at the same
 simulation time. The same comparison is available for X and Z in wind traces.
 
+### Project a landmark into the FPV image
+
+For a `W` × `H` frame, use the scene's `camera.horizontal_fov_deg` (default 90°).
+The pinhole camera has square pixels, zero skew, and no lens distortion. In
+OpenCV's pixel convention, `(0, 0)` is the center of the top-left pixel:
+
+```text
+fx = fy = W / (2 * tan(horizontal_fov_deg * pi / 360))
+cx = (W - 1) / 2
+cy = (H - 1) / 2
+```
+
+Express the landmark relative to the quad's position in the **mounted camera
+axes** `(forward, left, up)`. These match the body axes at zero mount tilt;
+positive `camera.tilt_deg` raises the optical axis without changing the intrinsics.
+OpenCV camera coordinates `(right, down, depth)` are `(-left, -up, forward)`.
+For positive depth, the pixel column is `u = cx - fx * left / forward` and
+the row is `v = cy - fy * up / forward`. Index a Gym RGB frame as `image[v, u]`
+after rounding to the nearest pixel and checking bounds.
+
+For example, at 160 × 96 and 60° horizontal FOV, `fx = fy ≈ 138.56` pixels.
+A landmark 120 m forward, 23 m left and 14.25 m up projects to column 53, row 31
+after rounding.
+
 ### Give a policy only the camera image
 
 Put `RecordFlight` **inside** Gymnasium's `TransformObservation`. The recorder

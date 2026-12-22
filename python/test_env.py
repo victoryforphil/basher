@@ -13,6 +13,15 @@ from record_flight import RecordFlight
 
 
 class FlightLoopTest(unittest.TestCase):
+    def test_off_axis_goal_matches_documented_pinhole_projection(self):
+        with BasherEnv(vision=True, size=(160, 96)) as env:
+            scene = {"spawn": [0, 0, 1], "camera": {"horizontal_fov_deg": 60}, "obstacles": []}
+            background, _ = env.reset(options={**scene, "goal": [-120, 23, 15.25]})
+            visible, _ = env.reset(options={**scene, "goal": [120, 23, 15.25]})
+            # At this distance the goal covers only the pixel in the README example.
+            changed = np.any(visible["rgb"] != background["rgb"], axis=2)
+            np.testing.assert_array_equal(np.argwhere(changed), [[31, 53]])
+
     def test_fpv_wall_occludes_only_the_covered_part_of_a_distant_goal(self):
         # A half-wall at x=3 covers the +Y (image-left) side of the forward view.
         wall = {"min": [3, 0, 0], "max": [3.2, 2, 2]}
