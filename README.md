@@ -132,6 +132,9 @@ with their original channels.
 In the inspector's channel selector, choose **wind_y + vy (m/s)** to compare
 lateral wind and vehicle velocity on one scale. Scrub to read both at the same
 simulation time. The same comparison is available for X and Z in wind traces.
+To inspect a gate approach, choose **x + goal_x (m)**. The solid line shows the
+quad's position and the dashed line shows the course goal on the same metre scale.
+Y and Z have matching overlays, including in older CSVs without wind channels.
 
 ### Project a landmark into the FPV image
 

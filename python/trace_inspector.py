@@ -21,6 +21,8 @@ class TraceInspector:
         self.field = tk.StringVar(value="z")
         self.channels = {key: (key,) for key in trace.fields[2:-1]}
         for axis in "xyz":
+            goal = f"goal_{axis}"
+            self.channels[f"{axis} + {goal} (m)"] = (axis, goal)
             wind, velocity = f"wind_{axis}", f"v{axis}"
             if wind in trace.fields:
                 self.channels[f"{wind} + {velocity} (m/s)"] = (wind, velocity)
@@ -52,7 +54,8 @@ class TraceInspector:
                 y = 85 if high == low else 145 - 120 * (row[key]-low)/(high-low)
                 points.extend((self.x(row), y))
             if len(points) >= 4:
-                self.canvas.create_line(*points, fill=color, width=2)
+                dash = (5, 3) if index == 1 and key.startswith("goal_") else ()
+                self.canvas.create_line(*points, fill=color, width=2, dash=dash)
             self.canvas.create_text(8 + 85 * index, 8, anchor="nw", text=key, fill=color)
         self.canvas.create_text(592, 8, anchor="ne", text=f"{low:.3f} … {high:.3f}", fill="white")
         self.cursor()

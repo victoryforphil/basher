@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 from pathlib import Path
@@ -70,6 +71,43 @@ class HeadlessSummaryTest(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class TraceInspectorTest(unittest.TestCase):
+    def test_scrub_gate_approach_against_goal_in_legacy_csv(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from flight_trace import FlightTrace
+        from gate_flight import fly
+        from trace_inspector import TraceInspector
+
+        with TemporaryDirectory() as tmp:
+            current = Path(tmp) / "gate.csv"
+            legacy = Path(tmp) / "legacy.csv"
+            fly(trace=current)
+            with legacy.open("w", newline="") as file:
+                writer = csv.DictWriter(file, FlightTrace.legacy_fields, extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(FlightTrace.load(current).rows)
+            trace = FlightTrace.load(legacy)
+
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        view = TraceInspector(root, trace)
+        root.update()
+        box = next(child for child in root.winfo_children() if isinstance(child, ttk.Combobox))
+        for axis in "xyz":
+            self.assertIn(f"{axis} + goal_{axis} (m)", box["values"])
+        box.set("x + goal_x (m)")
+        box.event_generate("<<ComboboxSelected>>")
+        view.index.set(len(trace.rows) - 1)
+        root.update()
+        last = trace.rows[-1]
+        self.assertIn(f"x = {last['x']:.4f}     goal_x = {last['goal_x']:.4f}", view.value["text"])
+        position, goal = [view.canvas.coords(item) for item in view.canvas.find_all()
+                          if view.canvas.type(item) == "line" and "cursor" not in view.canvas.gettags(item)]
+        self.assertEqual(position[::2], goal[::2])
+        # The same fraction of the approach is covered in plot pixels and world metres.
+        self.assertAlmostEqual((position[-1] - position[1]) / (goal[-1] - position[1]),
+                               (last["x"] - trace.rows[0]["x"]) / (last["goal_x"] - trace.rows[0]["x"]))
+
     def test_overlay_uses_shared_scale_and_scrubs_the_saved_gust_trace(self):
         import tkinter as tk
         from tkinter import ttk
