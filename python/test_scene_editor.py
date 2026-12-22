@@ -9,6 +9,7 @@ import unittest
 class SceneEditorTest(unittest.TestCase):
     def test_fit_translated_course_and_edit_at_drawn_coordinates(self):
         import tkinter as tk
+        from tkinter import font
         from scene_editor import SceneEditor
 
         scene = {"spawn": [100, -90, 1], "goal": [132, -90, 1],
@@ -18,6 +19,8 @@ class SceneEditorTest(unittest.TestCase):
             path.write_text(json.dumps(scene))
             root = tk.Tk()
             self.addCleanup(root.destroy)
+            # A desktop font can be wider than the fit margin at the spawn.
+            font.nametofont("TkDefaultFont", root=root).configure(size=-24)
             editor = SceneEditor(root, path)
             root.update()
             canvas = editor.canvas

@@ -119,7 +119,11 @@ class SceneEditor:
             x, y, z = self.scene[name]
             px, py = view.pixel(x, y)
             c.create_oval(px-5, py-5, px+5, py+5, fill=color)
-            c.create_text(px, py-12, text=f"{name} · {z:g} m", fill=color)
+            label = c.create_text(px, py-12, text=f"{name} · {z:g} m", fill=color)
+            left, top, right, bottom = c.bbox(label)
+            dx = max(0, -left) + min(0, view.width - right)
+            dy = max(0, -top) + min(0, view.height - bottom)
+            c.move(label, dx, dy)
 
     def save(self):
         try:
