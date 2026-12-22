@@ -8,6 +8,43 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class StudioTest(unittest.TestCase):
+    def test_both_panels_reuse_the_open_course_and_its_undo_history(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from basher_env import ROOT
+        from studio import Studio
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "course.json"
+            path.write_bytes((ROOT / "scenes/course.json").read_bytes())
+            alias = path.with_name("alias.json")
+            alias.symlink_to(path)
+            root = tk.Tk()
+            ui = Studio(root, path)
+            self.addCleanup(ui.close)
+            left, right = ui.panels
+            right.reset(alias)
+
+            def edit(panel):
+                tools = next(w for w in panel.winfo_children() if isinstance(w, ttk.Frame))
+                next(w for w in tools.winfo_children() if w["text"] == "Edit course").invoke()
+
+            edit(left)
+            editor, = ui.editors
+            editor.apply({**editor.scene, "wind": [0, 3, 0]})
+            self.addCleanup(editor.undo)
+            editor.root.withdraw()
+            root.update()
+            root.focus_force()
+            edit(right)
+            root.update()
+            self.assertEqual(ui.editors, [editor])
+            self.assertTrue(editor.root.winfo_viewable())
+            self.assertIs(root.focus_get(), editor.root)
+            self.assertEqual(editor.scene["wind"], [0, 3, 0])
+            editor.undo()
+            self.assertEqual(editor.scene, editor.saved_scene)
+
     def test_edit_unreadable_course_keeps_the_paused_flight(self):
         import tkinter as tk
         from tkinter import ttk

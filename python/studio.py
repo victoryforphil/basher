@@ -39,6 +39,13 @@ class Studio:
     def edit(self, path):
         self.pause()
         try:
+            target = path.resolve()
+            for editor in self.editors:
+                if editor.path.resolve() == target:
+                    editor.root.deiconify()
+                    editor.root.lift()
+                    editor.root.focus_set()
+                    return
             scene = json.loads(path.read_text())
             SceneEditor.validate(scene)
         except (OSError, ValueError, RuntimeError) as error:
