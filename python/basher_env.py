@@ -36,8 +36,11 @@ class BasherEnv(gym.Env):
         self.vision = vision
         self.action_space = spaces.Box(0, 1, (4,), np.float32)
         state = spaces.Box(-np.inf, np.inf, (16,), np.float32)
-        image = spaces.Box(0, 255, (self.height, self.width, 3), np.uint8)
-        self.observation_space = spaces.Dict({"state": state, "rgb": image}) if vision else state
+        if vision:
+            image = spaces.Box(0, 255, (self.height, self.width, 3), np.uint8)
+            self.observation_space = spaces.Dict({"state": state, "rgb": image})
+        else:
+            self.observation_space = state
         self.client = BasherClient(binary or ROOT / "target/release/basher")
 
     def _observe(self, s):
