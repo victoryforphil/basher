@@ -57,14 +57,14 @@ class BasherEnv(gym.Env):
         reply = self.client.request("reset", scene=scene, limit=self.limit)
         self.goal = list(scene["goal"])
         return self._observe(reply["state"]), {"ticks": 0, "dt": reply["dt"],
-                "hover_fraction": reply["hover_fraction"], "wind": list(scene.get("wind", [0, 0, 0]))}
+                "hover_fraction": reply["hover_fraction"], "wind": reply["wind"]}
 
     def step(self, action):
         reply = self.client.request("step", action=np.asarray(action).tolist(), repeat=self.repeat)
         state = reply["state"]
         outcome = reply["outcome"]
         return (self._observe(state), reply["reward"], outcome in ("collision", "goal"),
-                outcome == "timeout", {"ticks": reply["ticks"], "outcome": outcome})
+                 outcome == "timeout", {"ticks": reply["ticks"], "outcome": outcome, "wind": reply["wind"]})
 
     def render(self):
         data = self.client.frame(self.width, self.height)

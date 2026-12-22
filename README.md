@@ -94,6 +94,11 @@ This adds a sinusoidal world-Y wind to the episode's base wind: +4 m/s at
 0.5 s and −4 m/s at 1.5 s. The phase restarts at reset and follows physics
 time, including during accelerated playback. In the course editor, set both
 gust fields under **Model…**, or clear both to disable it.
+`info["wind"]` is the initial world wind on reset and the wind used in the last
+physics tick on step (m/s, including gust and jitter). **Inspect** exposes the
+same samples as `wind_x`, `wind_y`, and `wind_z`. With action repeats, a CSV row
+records the last tick's wind, not the average over the action. Older CSVs open
+with their original channels.
 
 ### Give a policy only the camera image
 

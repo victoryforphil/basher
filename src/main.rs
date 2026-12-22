@@ -27,7 +27,7 @@ fn handle(sim: &mut Option<Sim>, line: &str) -> Result<(Value, Vec<u8>), String>
     let request = serde_json::from_str(line).map_err(|e| e.to_string())?;
     if let Request::Reset { scene, limit } = request {
         let next = Sim::new(scene, limit)?;
-        let reply = json!({"state": next.state(), "hover_fraction": next.scene().airframe.hover_fraction(), "dt": basher::DT});
+        let reply = json!({"state": next.state(), "hover_fraction": next.scene().airframe.hover_fraction(), "dt": basher::DT, "wind": next.wind()});
         *sim = Some(next);
         return Ok((reply, vec![]));
     }
@@ -36,7 +36,7 @@ fn handle(sim: &mut Option<Sim>, line: &str) -> Result<(Value, Vec<u8>), String>
         Request::Step { action, repeat } => {
             let reward = sim.step(action, repeat)?;
             Ok((
-                json!({"state": sim.state(), "ticks": sim.ticks(), "outcome": sim.outcome(), "reward": reward}),
+                json!({"state": sim.state(), "ticks": sim.ticks(), "outcome": sim.outcome(), "reward": reward, "wind": sim.wind()}),
                 vec![],
             ))
         }

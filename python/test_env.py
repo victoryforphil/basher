@@ -55,7 +55,8 @@ class FlightLoopTest(unittest.TestCase):
 
     def test_recorder_preserves_vision_and_partial_final_step(self):
         with RecordFlight(BasherEnv(vision=True, repeat=8, limit=10)) as env:
-            obs, info = env.reset()
+            obs, info = env.reset(options={"wind": [1, 2, 3],
+                                          "gust": {"amplitude": [0, 4, 0], "period_s": 0.4}})
             dt = info["dt"]
             action = [info["hover_fraction"]] * 4
             env.step(action)
@@ -64,6 +65,20 @@ class FlightLoopTest(unittest.TestCase):
             self.assertTrue(truncated and not terminated)
             self.assertEqual([r["tick"] for r in env.trace.rows], [0, 8, 10])
             self.assertEqual(env.trace.rows[-1]["time_s"], dt * 10)
+            for row, sample_tick in zip(env.trace.rows, (0, 7, 9), strict=True):
+                expected = [1, 2 + 4 * np.sin(2 * np.pi * sample_tick * dt / 0.4), 3]
+                np.testing.assert_allclose([row[k] for k in FlightTrace.wind_fields], expected, atol=1e-6)
+
+    def test_pre_wind_csv_retains_its_recorded_channels(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "legacy.csv"
+            path.write_text("time_s,tick,x,y,z,vx,vy,vz,qx,qy,qz,qw,wx,wy,wz,goal_x,goal_y,goal_z,fl,fr,rr,rl,reward,outcome\n"
+                            "0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,2,0,1,0.4,0.4,0.4,0.4,0,\n")
+            trace = FlightTrace.load(path)
+            self.assertEqual(trace.summary()["goal_error_m"], 2)
+            self.assertNotIn("wind_x", trace.fields)
+            trace.save(path)
+            self.assertEqual(FlightTrace.load(path).rows, trace.rows)
 
     def test_reference_flight_and_trace_agree(self):
         with TemporaryDirectory() as tmp:

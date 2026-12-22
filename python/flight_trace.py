@@ -6,9 +6,11 @@ import numpy as np
 
 
 class FlightTrace:
-    fields = ("time_s", "tick", "x", "y", "z", "vx", "vy", "vz", "qx", "qy", "qz", "qw",
-              "wx", "wy", "wz", "goal_x", "goal_y", "goal_z", "fl", "fr", "rr", "rl",
-              "reward", "outcome")
+    legacy_fields = ("time_s", "tick", "x", "y", "z", "vx", "vy", "vz", "qx", "qy", "qz", "qw",
+                     "wx", "wy", "wz", "goal_x", "goal_y", "goal_z", "fl", "fr", "rr", "rl",
+                     "reward", "outcome")
+    wind_fields = ("wind_x", "wind_y", "wind_z")
+    fields = (*legacy_fields[:-1], *wind_fields, "outcome")
 
     def __init__(self):
         self.rows = []
@@ -16,7 +18,10 @@ class FlightTrace:
     def append(self, dt, info, state, motors, reward):
         values = (dt * info["ticks"], info["ticks"], *map(float, state), *map(float, motors),
                   reward, info.get("outcome") or "")
-        self.rows.append(dict(zip(self.fields, values, strict=True)))
+        row = dict(zip(self.legacy_fields, values, strict=True))
+        if self.fields != self.legacy_fields:
+            row.update(zip(self.wind_fields, info["wind"], strict=True))
+        self.rows.append(row)
 
     def save(self, path):
         with Path(path).open("w", newline="") as file:
@@ -29,8 +34,10 @@ class FlightTrace:
         trace = cls()
         with Path(path).open(newline="") as file:
             reader = csv.DictReader(file)
-            if reader.fieldnames != list(cls.fields):
+            header = tuple(reader.fieldnames or ())
+            if header not in (cls.fields, cls.legacy_fields):
                 raise ValueError("expected a Basher flight CSV")
+            trace.fields = header
             for row in reader:
                 trace.rows.append({k: (v if k == "outcome" else float(v)) for k, v in row.items()})
         if not trace.rows:

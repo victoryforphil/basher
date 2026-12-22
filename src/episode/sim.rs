@@ -6,6 +6,7 @@ pub struct Sim {
     scene: Scene,
     state: State,
     motors: Motors,
+    wind: glam::Vec3,
     limit: u32,
     ticks: u32,
     outcome: Option<Outcome>,
@@ -20,6 +21,7 @@ impl Sim {
         Ok(Self {
             state: State::level(scene.spawn),
             motors: Motors::hovering(&scene.airframe),
+            wind: scene.wind_at(0.0),
             scene,
             limit,
             ticks: 0,
@@ -36,6 +38,10 @@ impl Sim {
     pub fn ticks(&self) -> u32 {
         self.ticks
     }
+    /// World wind used in the last physics tick, or initial wind before stepping.
+    pub fn wind(&self) -> glam::Vec3 {
+        self.wind
+    }
     pub fn outcome(&self) -> Option<Outcome> {
         self.outcome
     }
@@ -51,13 +57,10 @@ impl Sim {
         for _ in 0..repeat {
             let start = self.state.position;
             let thrust = self.motors.mean_thrust(action);
-            integrate(
-                &mut self.state,
-                &self.scene.airframe,
-                thrust,
-                self.scene
-                    .wind_at(f64::from(self.ticks) * f64::from(crate::DT)),
-            );
+            self.wind = self
+                .scene
+                .wind_at(f64::from(self.ticks) * f64::from(crate::DT));
+            integrate(&mut self.state, &self.scene.airframe, thrust, self.wind);
             self.ticks += 1;
             self.outcome = self.check_outcome(start);
             if self.outcome.is_some() {
