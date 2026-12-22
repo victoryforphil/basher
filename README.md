@@ -26,6 +26,7 @@ the course editor need Tk and a desktop; training and video capture do not.
 
 ```sh
 python python/altitude_hold.py --speed 2
+python python/train_altitude.py --seed 42
 python python/gate_flight.py --trace flight.csv
 python python/trace_inspector.py flight.csv
 python python/trace_inspector.py --summary flight.csv
@@ -35,6 +36,15 @@ python python/benchmark.py --episodes 5
 The altitude example climbs from 1 m to 2 m. `--speed 2` plays ten simulated seconds in
 five wall-clock seconds if the host keeps up. Omit the flag to run unpaced.
 Both modes use the same integration step.
+
+`train_altitude.py` learns two feedback gains by random search using the existing
+NumPy/Gym dependencies. Each candidate flies the same four training cases for
+up to four simulated seconds, starting above and below 2 m in vertical wind.
+Selection prefers fewer contacts, then lower mean absolute altitude error.
+After contact, the score counts the terminal error for the remaining time.
+The script then compares the chosen policy and a constant-hover baseline on
+12 fresh cases drawn independently from the same distribution. This evaluates
+vertical control with ground-truth state; it does not train a vision policy.
 
 On a headless training host, `python python/trace_inspector.py --summary a.csv b.csv`
 prints one JSON result per file in argument order. This mode needs neither Tk nor a display.
