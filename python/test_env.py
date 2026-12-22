@@ -13,6 +13,26 @@ from record_flight import RecordFlight
 
 
 class FlightLoopTest(unittest.TestCase):
+    def test_fpv_wall_occludes_only_the_covered_part_of_a_distant_goal(self):
+        # A half-wall at x=3 covers the +Y (image-left) side of the forward view.
+        wall = {"min": [3, 0, 0], "max": [3.2, 2, 2]}
+        with BasherEnv(vision=True, size=(65, 33)) as env:
+            def pixels(goal_x, obstacles):
+                obs, _ = env.reset(options={"spawn": [0, 0, 1], "goal": [goal_x, 0, 1],
+                                            "obstacles": obstacles})
+                # One ray on each side of the optical axis, both inside the goal silhouette.
+                return obs["rgb"][16, [31, 33]]
+
+            near_goal, far_goal = pixels(2, []), pixels(5, [])
+            wall_only = pixels(-2, [wall])
+            background = pixels(-2, [])
+            self.assertFalse(np.array_equal(wall_only[0], background[0]))
+            self.assertFalse(np.array_equal(far_goal[1], background[1]))
+            self.assertFalse(np.array_equal(near_goal[0], wall_only[0]))
+            self.assertFalse(np.array_equal(far_goal[0], wall_only[0]))
+            np.testing.assert_array_equal(pixels(2, [wall]), near_goal)
+            np.testing.assert_array_equal(pixels(5, [wall]), [wall_only[0], far_goal[1]])
+
     def test_spawn_attitude_rotates_camera_and_thrust_on_reset(self):
         with BasherEnv(vision=True, repeat=1) as env:
             level, info = env.reset()
