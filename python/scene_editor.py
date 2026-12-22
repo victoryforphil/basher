@@ -18,11 +18,12 @@ def write_course(path, scene):
 
 
 class SceneEditor:
-    def __init__(self, root, path, *, scene=None):
+    def __init__(self, root, path, *, scene=None, editor_for=None):
         self.root = root
         self.scene = json.loads(path.read_text()) if scene is None else scene
         self.saved_scene = deepcopy(self.scene)
         self.path = path
+        self.editor_for = editor_for
         self.history = []
         self.mode = tk.StringVar(value="wall")
         self.height = tk.DoubleVar(value=2)
@@ -191,6 +192,10 @@ class SceneEditor:
             return False
         path = Path(filename)
         try:
+            if self.editor_for is not None:
+                owner = self.editor_for(path)
+                if owner is not None and owner is not self:
+                    raise ValueError("This course is open in another editor. Choose a different filename.")
             self.validate(self.scene)
             write_course(path, self.scene)
         except (OSError, ValueError, RuntimeError) as error:

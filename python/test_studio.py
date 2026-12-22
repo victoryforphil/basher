@@ -8,6 +8,42 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class StudioTest(unittest.TestCase):
+    def test_save_as_refuses_another_open_course_and_allows_retry(self):
+        import tkinter as tk
+        from basher_env import ROOT
+        from studio import Studio
+
+        with TemporaryDirectory() as folder:
+            left_path = Path(folder) / "left.json"
+            right_path = Path(folder) / "right.json"
+            original = (ROOT / "scenes/course.json").read_bytes()
+            left_path.write_bytes(original)
+            right_path.write_bytes(original)
+            alias = Path(folder) / "alias.json"
+            alias.symlink_to(right_path)
+            ui = Studio(tk.Tk(), left_path)
+            self.addCleanup(ui.close)
+            ui.edit(left_path)
+            ui.edit(right_path)
+            left, right = ui.editors
+            for editor in (left, right):
+                self.addCleanup(editor.root.destroy)
+            left.apply({**left.scene, "wind": [1, 0, 0]})
+            right.apply({**right.scene, "wind": [0, 2, 0]})
+
+            retry = Path(folder) / "copy.json"
+            with patch("scene_editor.filedialog.asksaveasfilename", side_effect=[str(alias), str(retry)]):
+                with patch("scene_editor.messagebox.showerror") as error:
+                    self.assertFalse(left.save())
+                    self.assertIn("open in another editor", error.call_args.args[1])
+                self.assertEqual(left.path, left_path)
+                self.assertEqual(right_path.read_bytes(), original)
+                self.assertEqual(right.scene["wind"], [0, 2, 0])
+                self.assertTrue(left.save())
+            self.assertEqual(left.path, retry)
+            self.assertEqual(json.loads(retry.read_text())["wind"], [1, 0, 0])
+            self.assertEqual(left_path.read_bytes(), original)
+
     def test_both_panels_reuse_the_open_course_and_its_undo_history(self):
         import tkinter as tk
         from tkinter import ttk

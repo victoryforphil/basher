@@ -36,23 +36,26 @@ class Studio:
             self.panels.append(panel)
         root.protocol("WM_DELETE_WINDOW", self.close)
 
+    def editor_for(self, path):
+        target = path.resolve()
+        return next((editor for editor in self.editors if editor.path.resolve() == target), None)
+
     def edit(self, path):
         self.pause()
         try:
-            target = path.resolve()
-            for editor in self.editors:
-                if editor.path.resolve() == target:
-                    editor.root.deiconify()
-                    editor.root.lift()
-                    editor.root.focus_set()
-                    return
+            editor = self.editor_for(path)
+            if editor is not None:
+                editor.root.deiconify()
+                editor.root.lift()
+                editor.root.focus_set()
+                return
             scene = json.loads(path.read_text())
             SceneEditor.validate(scene)
         except (OSError, ValueError, RuntimeError) as error:
             messagebox.showerror("Cannot open course", f"{path}\n{error}", parent=self.root)
             return
         window = tk.Toplevel(self.root)
-        editor = SceneEditor(window, path, scene=scene)
+        editor = SceneEditor(window, path, scene=scene, editor_for=self.editor_for)
         self.editors.append(editor)
 
         def forget(event):
