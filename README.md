@@ -46,6 +46,17 @@ The script then compares the chosen policy and a constant-hover baseline on
 12 fresh cases drawn independently from the same distribution. This evaluates
 vertical control with ground-truth state; it does not train a vision policy.
 
+To inspect the learned policy's held-out flight with the largest altitude error:
+
+```sh
+python python/train_altitude.py --seed 42 --worst-trace worst.csv
+python python/trace_inspector.py worst.csv
+```
+
+Choose `z` to see how closely the altitude approaches 2 m, or `wind_z + vz (m/s)` to
+compare vertical wind and vehicle velocity. The reported case number is one-based;
+ties go to the first case.
+
 On a headless training host, `python python/trace_inspector.py --summary a.csv b.csv`
 prints one JSON result per file in argument order. This mode needs neither Tk nor a display.
 

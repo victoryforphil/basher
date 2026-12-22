@@ -4,6 +4,7 @@ import argparse
 import numpy as np
 
 from basher_env import BasherEnv
+from record_flight import RecordFlight
 
 
 TARGET_M = 2.0
@@ -37,17 +38,31 @@ def episode_error(env, gains, start_m, wind_mps):
         previous_tick = ticks
         if terminated or truncated:
             # Hold the terminal error for any unflown portion of the evaluation window.
-            weighted_error += error * (env.limit - ticks)
-            return terminated, weighted_error / env.limit
+            horizon = env.unwrapped.limit
+            weighted_error += error * (horizon - ticks)
+            return terminated, weighted_error / horizon
 
 
-def evaluate(env, gains, cases):
-    results = [episode_error(env, gains, height, wind) for height, wind in cases]
+def evaluate(env, gains, cases, worst_trace_path=None):
+    results = []
+    recorder = RecordFlight(env) if worst_trace_path is not None else None
+    worst_error = -1.0
+    for index, (height, wind) in enumerate(cases, start=1):
+        result = episode_error(recorder or env, gains, height, wind)
+        results.append(result)
+        if recorder is not None and result[1] > worst_error:
+            worst_error = result[1]
+            worst_index = index
+            worst_trace = recorder.trace
+    if recorder is not None:
+        worst_trace.save(worst_trace_path)
+        print(f"Worst learned held-out case {worst_index}: MAE {worst_error:.4f} m; "
+              f"trace saved to {worst_trace_path}")
     failures, errors = zip(*results)
     return sum(failures), np.mean(errors)
 
 
-def run(seed, candidates):
+def run(seed, candidates, worst_trace_path=None):
     train_seed, search_seed, eval_seed = np.random.SeedSequence(seed).spawn(3)
     train_cases = scenarios(np.random.default_rng(train_seed), pairs=2)
     held_out = scenarios(np.random.default_rng(eval_seed), pairs=6)
@@ -61,7 +76,7 @@ def run(seed, candidates):
             if score < best:
                 best, gains = score, candidate
         baseline_failures, baseline_error = evaluate(env, baseline, held_out)
-        learned_failures, learned_error = evaluate(env, gains, held_out)
+        learned_failures, learned_error = evaluate(env, gains, held_out, worst_trace_path)
 
     print(f"Seed {seed}; {candidates} candidates on {len(train_cases)} training cases")
     print(f"Position gain {gains[0]:.4f}, damping gain {gains[1]:.4f}; training MAE {best[1]:.3f} m")
@@ -74,7 +89,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--candidates", type=int, default=24)
+    parser.add_argument("--worst-trace", metavar="CSV", help="export the learned held-out flight with the highest altitude MAE")
     args = parser.parse_args()
     if args.seed < 0 or args.candidates < 1:
         parser.error("--seed must be nonnegative and --candidates must be positive")
-    run(args.seed, args.candidates)
+    run(args.seed, args.candidates, args.worst_trace)
