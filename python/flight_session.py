@@ -20,7 +20,9 @@ class FlightSession:
         self.dt = self.info["dt"]
         hover = self.info["hover_fraction"]
         self.policy = POLICIES[policy](hover, self.dt * self.env.unwrapped.repeat)
+        self.policy_name = policy
         self.outcome = None
+
     @property
     def trace(self):
         return self.env.trace

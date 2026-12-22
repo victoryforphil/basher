@@ -8,6 +8,40 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class StudioTest(unittest.TestCase):
+    def test_failed_policy_switch_restores_active_selection_and_can_retry(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from basher_env import ROOT
+        from studio import Studio
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "course.json"
+            original = (ROOT / "scenes/course.json").read_bytes()
+            path.write_bytes(original)
+            ui = Studio(tk.Tk(), path)
+            self.addCleanup(ui.close)
+            panel = ui.panels[0]
+            active = panel.flight
+            select = next(child for child in panel.winfo_children() if isinstance(child, ttk.Combobox))
+            ui.single()
+            for invalid in ("{}", "[]"):
+                with self.subTest(invalid=invalid), patch("flight_panel.messagebox.showerror") as error:
+                    path.write_text(invalid)
+                    select.set("Altitude PID")
+                    select.event_generate("<<ComboboxSelected>>")
+                    error.assert_called_once()
+                    self.assertIs(panel.flight, active)
+                    self.assertEqual(select.get(), "Gate cruise")
+            ui.single()
+            self.assertEqual(active.info["ticks"], 16)
+
+            path.write_bytes(original)
+            select.set("Altitude PID")
+            select.event_generate("<<ComboboxSelected>>")
+            self.assertEqual(select.get(), "Altitude PID")
+            self.assertIsNot(panel.flight, active)
+            self.assertEqual(panel.flight.info["ticks"], 0)
+
     def test_two_runs_advance_inspect_and_reset(self):
         import tkinter as tk
         from basher_env import ROOT

@@ -31,8 +31,9 @@ class FlightPanel(ttk.LabelFrame):
         # Build first so an invalid edit doesn't discard the live run.
         try:
             next_run = FlightSession(path or self.path, self.policy.get())
-        except (OSError, ValueError) as error:
-            messagebox.showerror("Cannot load course", str(error))
+        except (OSError, ValueError, RuntimeError) as error:
+            self.policy.set(self.flight.policy_name)
+            messagebox.showerror("Cannot load course", str(error), parent=self)
             return
         self.flight.env.close()
         self.flight = next_run

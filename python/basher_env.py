@@ -21,6 +21,8 @@ class BasherEnv(gym.Env):
             raise ValueError("supported render mode: rgb_array")
         self.render_mode = render_mode
         self.scene = json.loads(Path(scene).read_text())
+        if not isinstance(self.scene, dict):
+            raise ValueError("course JSON must contain an object")
         self.width, self.height = size
         if not all(type(n) is int for n in size) or not (1 <= self.width <= 1920 and 1 <= self.height <= 1080):
             raise ValueError("frame size must be integers within 1x1 to 1920x1080")
