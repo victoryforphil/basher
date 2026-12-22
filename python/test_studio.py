@@ -8,6 +8,35 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class StudioTest(unittest.TestCase):
+    def test_inspect_reset_plots_single_and_paired_samples(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from basher_env import ROOT
+        from studio import Studio
+
+        root = tk.Tk()
+        ui = Studio(root, ROOT / "scenes/course.json")
+        self.addCleanup(ui.close)
+        ui.single()
+        ui.reset()
+        panel = ui.panels[0]
+        panel.inspect()
+        root.update()
+        window = next(w for w in panel.winfo_children() if isinstance(w, tk.Toplevel))
+        canvas = next(w for w in window.winfo_children() if isinstance(w, tk.Canvas))
+        box = next(w for w in window.winfo_children() if isinstance(w, ttk.Combobox))
+        for channel, expected_y in (("z", [85]), ("x + goal_x (m)", [145, 25]),
+                                    ("y + goal_y (m)", [85, 85])):
+            with self.subTest(channel=channel):
+                box.set(channel)
+                box.event_generate("<<ComboboxSelected>>")
+                root.update()
+                dots = [canvas.coords(i) for i in canvas.find_all() if canvas.type(i) == "oval"]
+                self.assertEqual([(left+right)/2 for left, _, right, _ in dots], [10] * len(expected_y))
+                self.assertEqual([(top+bottom)/2 for _, top, _, bottom in dots], expected_y)
+                if expected_y == [85, 85]:
+                    self.assertLess(dots[0][0], dots[1][0])
+
     def test_save_as_refuses_another_open_course_and_allows_retry(self):
         import tkinter as tk
         from basher_env import ROOT
