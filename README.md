@@ -88,6 +88,31 @@ with BasherEnv(vision=True, repeat=8, limit=7200) as env:
   world axis on reset. `reset(seed=...)` reproduces the wind, reported in `info`.
   Each environment has its own child process and can be used by a vectorized trainer.
 
+### Give a policy only the camera image
+
+Put `RecordFlight` **inside** Gymnasium's `TransformObservation`. The recorder
+sees the simulator state for analysis; the outer environment's observation
+space is the camera's `uint8` box. Both `reset()` and `step()` return the RGB
+array directly, without a state vector or a second render request.
+
+```python
+from operator import itemgetter
+
+from gymnasium.wrappers import TransformObservation
+from basher_env import BasherEnv
+from record_flight import RecordFlight
+
+recorded = RecordFlight(BasherEnv(vision=True, size=(160, 96)))
+with TransformObservation(recorded, itemgetter("rgb"), recorded.observation_space["rgb"]) as env:
+    image, info = env.reset(seed=42)  # shape: (96, 160, 3)
+    while True:
+        action = env.action_space.sample()  # replace with policy(image)
+        image, reward, terminated, truncated, info = env.step(action)
+        if terminated or truncated:
+            break
+    recorded.trace.save("vision-flight.csv")
+```
+
 ## Edit a course
 
 `python python/scene_editor.py scenes/course.json` opens a top-down editor

@@ -1,8 +1,10 @@
 import unittest
+from operator import itemgetter
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
 import numpy as np
+from gymnasium.wrappers import TransformObservation
 
 from basher_env import BasherEnv
 from flight_trace import FlightTrace
@@ -11,6 +13,23 @@ from record_flight import RecordFlight
 
 
 class FlightLoopTest(unittest.TestCase):
+    def test_image_only_observation_keeps_ground_truth_in_recorder(self):
+        recorded = RecordFlight(BasherEnv(vision=True, size=(64, 40), limit=8))
+        space = recorded.observation_space["rgb"]
+        with TransformObservation(recorded, itemgetter("rgb"), space) as env:
+            first, info = env.reset(seed=42)
+            last, _, terminated, truncated, _ = env.step([0.7] * 4)
+            self.assertEqual(env.observation_space.shape, (40, 64, 3))
+            for image in (first, last):
+                self.assertTrue(env.observation_space.contains(image))
+                self.assertEqual(image.dtype, np.uint8)
+            self.assertTrue(truncated and not terminated)
+            start, end = recorded.trace.rows
+            self.assertEqual(start["tick"], info["ticks"])
+            self.assertEqual(end["tick"], 8)
+            self.assertGreater(end["z"], start["z"])
+            self.assertAlmostEqual(end["fl"], 0.7)
+
     def test_recorder_preserves_vision_and_partial_final_step(self):
         with RecordFlight(BasherEnv(vision=True, repeat=8, limit=10)) as env:
             obs, info = env.reset()
