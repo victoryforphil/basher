@@ -8,6 +8,35 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class StudioTest(unittest.TestCase):
+    def test_failed_csv_export_preserves_previous_trace_and_live_run(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from basher_env import ROOT
+        from flight_trace import FlightTrace
+        from studio import Studio
+
+        ui = Studio(tk.Tk(), ROOT / "scenes/course.json")
+        self.addCleanup(ui.close)
+        panel = ui.panels[0]
+        tools = next(child for child in panel.winfo_children() if isinstance(child, ttk.Frame))
+        export = next(child for child in tools.winfo_children() if child["text"] == "Export CSV")
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "gate.csv"
+            with patch("flight_panel.filedialog.asksaveasfilename", return_value=str(path)):
+                export.invoke()
+                previous = path.read_bytes()
+                ui.single()
+                # The CSV header is already on the draft when the row write fails.
+                with patch("csv.DictWriter.writerows", side_effect=OSError("disk full")), \
+                        patch("flight_panel.messagebox.showerror") as error:
+                    export.invoke()
+                    self.assertIn("disk full", error.call_args.args[1])
+                self.assertEqual(path.read_bytes(), previous)
+                self.assertEqual(list(Path(folder).iterdir()), [path])
+                ui.single()
+                export.invoke()
+            self.assertEqual([r["tick"] for r in FlightTrace.load(path).rows], [0, 8, 16])
+
     def test_failed_policy_switch_restores_active_selection_and_can_retry(self):
         import tkinter as tk
         from tkinter import ttk

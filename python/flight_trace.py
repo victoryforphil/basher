@@ -3,6 +3,7 @@ import csv
 from pathlib import Path
 
 import numpy as np
+from atomic_save import staged_path
 
 
 class FlightTrace:
@@ -24,7 +25,7 @@ class FlightTrace:
         self.rows.append(row)
 
     def save(self, path):
-        with Path(path).open("w", newline="") as file:
+        with staged_path(path) as draft, draft.open("w", newline="") as file:
             writer = csv.DictWriter(file, fieldnames=self.fields)
             writer.writeheader()
             writer.writerows(self.rows)

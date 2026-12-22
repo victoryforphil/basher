@@ -64,5 +64,9 @@ class FlightPanel(ttk.LabelFrame):
 
     def save(self):
         path = filedialog.asksaveasfilename(defaultextension=".csv", initialfile=self.policy.get()+".csv")
-        if path:
+        if not path:
+            return
+        try:
             self.flight.trace.save(path)
+        except (OSError, ValueError, RuntimeError) as error:
+            messagebox.showerror("Cannot export trace", f"{path}\n{error}", parent=self)
