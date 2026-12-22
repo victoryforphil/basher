@@ -49,7 +49,10 @@ display or GPU dependency; its cost scales with pixels times box count.
 Each episode models a single quad. A scene's optional `airframe` object sets mass,
 diagonal inertia, per-rotor peak thrust, rotor time constant, and XYZ quadratic
 drag coefficients. The command is a thrust fraction: motors lag in rotor speed
-and thrust scales with squared speed. World angular momentum is carried through
+and thrust scales with squared speed. For each held command, the motor bank
+advances rotor speed to the tick boundary and supplies mean thrust over the
+interval to the force and torque integrator. This preserves the motor model's
+continuous impulse during spin-up and spin-down. World angular momentum is carried through
 each body rotation. The model uses fixed X-frame lever arms (±0.1 m).
 Contact sweeps a 15 cm sphere along each tick's displacement against the ground
 and solid boxes, including rounded edge and corner clearance. Terminal position

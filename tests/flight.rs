@@ -17,7 +17,7 @@ fn level_hover_holds_until_time_limit() {
 
 #[test]
 fn collective_step_velocity_matches_rotor_speed_response() {
-    for lag in [0.025, 0.1] {
+    for lag in [0.001, 0.025, 0.1, 1.0] {
         for demand in [0.2_f32, 0.8] {
             let mut scene = course();
             scene.airframe.rotor_lag_s = lag;
@@ -27,13 +27,15 @@ fn collective_step_velocity_matches_rotor_speed_response() {
             let max_accel =
                 4.0 * f64::from(scene.airframe.motor_thrust_n) / f64::from(scene.airframe.mass_kg);
             let mut sim = Sim::new(scene, 240).unwrap();
-            let mut expected_velocity = 0.0;
+            let gap = hover_speed - target_speed;
+            let tau = f64::from(lag);
             for tick in 1..=60 {
-                // Evaluate the exact rotor speed at this tick independently of the motor update.
+                // Integrate the continuous step response from reset, independent of tick updates.
                 let time = f64::from(tick) * f64::from(DT);
-                let speed =
-                    target_speed + (hover_speed - target_speed) * (-time / f64::from(lag)).exp();
-                expected_velocity += f64::from(DT) * (max_accel * speed * speed - 9.81);
+                let speed_squared_integral = f64::from(demand) * time
+                    - 2.0 * target_speed * gap * tau * (-time / tau).exp_m1()
+                    - gap * gap * tau * 0.5 * (-2.0 * time / tau).exp_m1();
+                let expected_velocity = max_accel * speed_squared_integral - 9.81 * time;
                 sim.step([demand; 4], 1).unwrap();
                 let actual = f64::from(sim.state().velocity.z);
                 assert!((actual - expected_velocity).abs() < 1e-5,

@@ -50,7 +50,7 @@ impl Sim {
         let before = self.state.position.distance(self.scene.goal);
         for _ in 0..repeat {
             let start = self.state.position;
-            let thrust = self.motors.thrust(&self.scene.airframe, action);
+            let thrust = self.motors.mean_thrust(action);
             integrate(
                 &mut self.state,
                 &self.scene.airframe,
