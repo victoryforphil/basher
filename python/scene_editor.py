@@ -137,8 +137,21 @@ class SceneEditor:
         for name, color in (("spawn", "#35688f"), ("goal", "#288264")):
             x, y, z = self.scene[name]
             px, py = view.pixel(x, y)
+            label_y = py - 12
+            if name == "spawn":
+                _, pitch, yaw = self.scene.get("spawn_rpy_deg", (0, 0, 0))
+                horizontal = math.cos(math.radians(pitch))
+                if abs(horizontal) > 1e-6:
+                    # Project the body +X axis into plan view. Canvas +Y points down.
+                    length = math.copysign(22, horizontal)
+                    angle = math.radians(yaw)
+                    dx, dy = length * math.cos(angle), -length * math.sin(angle)
+                    c.create_line(px, py, px+dx, py+dy, arrow=tk.LAST, width=2,
+                                  fill=color, tags="spawn_heading")
+                    if dy < -5:
+                        label_y = py + 12
             c.create_oval(px-5, py-5, px+5, py+5, fill=color)
-            label = c.create_text(px, py-12, text=f"{name} · {z:g} m", fill=color)
+            label = c.create_text(px, label_y, text=f"{name} · {z:g} m", fill=color)
             left, top, right, bottom = c.bbox(label)
             dx = max(0, -left) + min(0, view.width - right)
             dy = max(0, -top) + min(0, view.height - bottom)

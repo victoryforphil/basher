@@ -8,6 +8,35 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class SceneEditorTest(unittest.TestCase):
+    def test_spawn_heading_tracks_model_edits_and_undo(self):
+        import tkinter as tk
+        from scene_editor import SceneEditor
+
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "course.json"
+            scene = {"spawn": [1, 2, 1], "goal": [4, 2, 1]}
+            path.write_text(json.dumps(scene))
+            editor = SceneEditor(root, path)
+
+            def direction():
+                x, y, tip_x, tip_y = editor.canvas.coords("spawn_heading")
+                self.assertEqual((x, y), editor.view.pixel(1, 2))
+                return round(tip_x - x), round(tip_y - y)
+
+            right, flat = direction()
+            self.assertGreater(right, 0)
+            self.assertEqual(flat, 0)
+            editor.apply({**scene, "spawn_rpy_deg": [30, 10, 90]})
+            self.assertEqual(direction(), (0, -right))
+            editor.apply({**scene, "spawn_rpy_deg": [30, 120, 90]})
+            self.assertEqual(direction(), (0, right))
+            editor.apply({**scene, "spawn_rpy_deg": [0, 90, 0]})
+            self.assertFalse(editor.canvas.find_withtag("spawn_heading"))
+            editor.undo()
+            self.assertEqual(direction(), (0, right))
+
     def test_dirty_close_and_undo_to_last_save(self):
         import tkinter as tk
         from scene_editor import SceneEditor

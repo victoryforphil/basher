@@ -161,7 +161,9 @@ with TransformObservation(recorded, itemgetter("rgb"), recorded.observation_spac
 
 `python python/scene_editor.py scenes/course.json` opens a top-down editor
 (requires Tk and a desktop). Drag rectangles to add walls; click to place the
-spawn or goal at the selected height. The view fits the markers and walls on
+spawn or goal at the selected height. The spawn arrow shows the quad's nose
+direction in plan view (+X right, +Y up); a vertical nose has no heading arrow.
+The view fits the markers and walls on
 open; **Fit course** recentres and rescales it after edits. Save as JSON, then pass the file to
 `BasherEnv(scene="my-course.json")`. Coordinates and obstacle min/max bounds
 are in metres; wind is a world velocity in m/s. **Model…** edits airframe mass,
