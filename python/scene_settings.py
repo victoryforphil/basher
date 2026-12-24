@@ -41,13 +41,19 @@ class SceneSettings:
     def commit(self):
         scene = deepcopy(self.scene)
         try:
-            for (group, key, _), entry in zip(self.fields, self.entries):
+            for (group, key, label), entry in zip(self.fields, self.entries):
                 if key and scene.get(group) is None:
                     scene[group] = {}
                 obj = scene[group] if key else scene
                 name = key or group
-                if entry.get().strip():
-                    obj[name] = json.loads(entry.get())
+                text = entry.get()
+                if text.strip():
+                    try:
+                        obj[name] = json.loads(text)
+                    except json.JSONDecodeError as error:
+                        entry.focus_set()
+                        entry.icursor(error.pos)
+                        raise ValueError(f"{label}: {error}") from error
                 else:
                     obj.pop(name, None)
                     if key and not obj:

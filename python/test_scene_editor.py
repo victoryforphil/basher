@@ -8,6 +8,35 @@ from unittest.mock import patch
 
 @unittest.skipUnless(os.environ.get("DISPLAY"), "requires a desktop or Xvfb")
 class SceneEditorTest(unittest.TestCase):
+    def test_model_json_error_names_field_and_preserves_draft(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from scene_editor import SceneEditor
+        from scene_settings import SceneSettings
+
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        scene = {"spawn": [0, 0, 1], "goal": [2, 0, 1]}
+        editor = SceneEditor(root, Path("course.json"), scene=scene)
+        dialog = SceneSettings(root, editor.scene, editor.apply)
+        entries = {label: entry for (_, _, label), entry in zip(dialog.fields, dialog.entries)}
+        wind = entries["Wind XYZ (m/s)"]
+        mass = entries["Mass (kg)"]
+        wind.insert(0, "[0, 2, 0]")
+        mass.insert(0, "0.")
+        apply = next(w for w in dialog.window.winfo_children() if isinstance(w, ttk.Button))
+        with patch("scene_settings.messagebox.showerror") as error:
+            apply.invoke()
+            self.assertIn("Mass (kg):", error.call_args.args[1])
+        self.assertEqual((wind.get(), mass.get()), ("[0, 2, 0]", "0."))
+        self.assertEqual(editor.history, [])
+        self.assertNotIn("wind", editor.scene)
+        mass.insert(tk.END, "8")
+        apply.invoke()
+        self.assertFalse(dialog.window.winfo_exists())
+        self.assertEqual(editor.scene["airframe"]["mass_kg"], 0.8)
+        self.assertEqual(editor.scene["wind"], [0, 2, 0])
+
     def test_wall_drag_previews_snapped_bounds_without_committing(self):
         import tkinter as tk
         from scene_editor import SceneEditor
